@@ -8,7 +8,6 @@
  *
  */
 
-
 #include "pna_counter.h"
 #include <bm/bm_sim/logger.h>
 #include <bm/bm_sim/packet.h>
@@ -17,10 +16,8 @@ namespace bm {
 
 namespace pna {
 
-void
-PNA_Counter::count(const Data &index) {
+void PNA_Counter::count(const Data &index) {
   auto idx = index.get<size_t>();
-#ifndef NDEBUG
   if (idx >= size()) {
     BMLOG_ERROR_PKT(get_packet(),
                     "Attempted to update counter '{}' with size {}"
@@ -29,32 +26,27 @@ PNA_Counter::count(const Data &index) {
                     get_name(), size(), idx);
     return;
   }
-#endif  // NDEBUG
+
   _counter->get_counter(idx).increment_counter(get_packet());
 }
 
-Counter &
-PNA_Counter::get_counter(size_t idx) {
+Counter &PNA_Counter::get_counter(size_t idx) {
   return _counter->get_counter(idx);
 }
 
-const Counter &
-PNA_Counter::get_counter(size_t idx) const {
+const Counter &PNA_Counter::get_counter(size_t idx) const {
   return _counter->get_counter(idx);
 }
 
-Counter::CounterErrorCode
-PNA_Counter::reset_counters(){
+Counter::CounterErrorCode PNA_Counter::reset_counters() {
   return _counter->reset_counters();
 }
 
 BM_REGISTER_EXTERN_W_NAME(Counter, PNA_Counter);
 BM_REGISTER_EXTERN_W_NAME_METHOD(Counter, PNA_Counter, count, const Data &);
 
-}  // namespace bm::pna
+} // namespace pna
 
-}  // namespace bm
+} // namespace bm
 
-int import_counters(){
-  return 0;
-}
+int import_counters() { return 0; }
