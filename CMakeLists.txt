@@ -249,7 +249,14 @@ if(WITH_PDFIXED)
 endif()
 
 if(ENABLE_PACKET_TRACE)
-  find_package(Protobuf REQUIRED)
+  # If WITH_PI found protobuf already, reuse it: mixing find modes fails
+  if(NOT Protobuf_FOUND)
+    # protobuf's package file links abseil (protobuf 22+); FindProtobuf does not
+    find_package(Protobuf CONFIG QUIET)
+    if(NOT Protobuf_FOUND)
+      find_package(Protobuf REQUIRED)
+    endif()
+  endif()
   add_subdirectory(proto)
 endif()
 
