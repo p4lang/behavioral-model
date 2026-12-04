@@ -4,6 +4,11 @@
 
 cmake_minimum_required(VERSION 3.10)
 
+# Find Boost through its BoostConfig.cmake; CMake 3.30+ drops FindBoost
+if(POLICY CMP0167)
+  cmake_policy(SET CMP0167 NEW)
+endif()
+
 option(ENABLE_CCACHE "Use ccache as the compiler launcher when it is installed" ON)
 if(ENABLE_CCACHE)
     find_program(CCACHE_PROGRAM ccache)
