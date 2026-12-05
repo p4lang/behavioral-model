@@ -4,11 +4,6 @@
 
 cmake_minimum_required(VERSION 3.10)
 
-# Find Boost through its BoostConfig.cmake; CMake 3.30+ drops FindBoost
-if(POLICY CMP0167)
-  cmake_policy(SET CMP0167 NEW)
-endif()
-
 option(ENABLE_CCACHE "Use ccache as the compiler launcher when it is installed" ON)
 if(ENABLE_CCACHE)
     find_program(CCACHE_PROGRAM ccache)
@@ -108,7 +103,13 @@ include_directories(
 
 # Find required packages
 find_package(Threads REQUIRED)
-find_package(Boost REQUIRED COMPONENTS thread program_options)
+# FindBoost is deprecated in CMake 3.30+ (CMP0167); use BoostConfig.cmake there
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.30)
+  find_package(Boost CONFIG REQUIRED COMPONENTS thread program_options
+    HINTS ${BOOST_ROOT} $ENV{BOOST_ROOT})
+else()
+  find_package(Boost REQUIRED COMPONENTS thread program_options)
+endif()
 find_package(jsoncpp REQUIRED)
 
 # Check for the presence of an include file and report an error if not found
