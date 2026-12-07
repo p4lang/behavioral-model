@@ -9,7 +9,8 @@ table_dump_old.test \
 table_dump.test \
 table_dump_extra.test \
 indirect_res.test \
-mc_dump.test
+mc_dump.test \
+pvs.test
 
 # run_one_test.py.in included by default
 # note that we do not distribute the P4 files on purpose (there is no point),
@@ -32,4 +33,8 @@ testdata/indirect_res.out \
 testdata/indirect_res.json \
 mc_dump.test \
 testdata/mc_dump.in \
-testdata/mc_dump.out
+testdata/mc_dump.out \
+pvs.test \
+testdata/pvs.in \
+testdata/pvs.out \
+testdata/pvs.json
