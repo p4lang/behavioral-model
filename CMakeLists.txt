@@ -105,7 +105,15 @@ include_directories(
 # Find required packages
 find_package(Threads REQUIRED)
 find_package(Boost REQUIRED COMPONENTS thread program_options)
-find_package(jsoncpp REQUIRED)
+find_package(jsoncpp QUIET)
+if(NOT TARGET JsonCpp::JsonCpp)
+  # jsoncpp's CMake files are missing (Arch) or too old to define this target
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(JSONCPP REQUIRED IMPORTED_TARGET jsoncpp)
+  add_library(JsonCpp::JsonCpp INTERFACE IMPORTED)
+  set_target_properties(JsonCpp::JsonCpp PROPERTIES
+    INTERFACE_LINK_LIBRARIES PkgConfig::JSONCPP)
+endif()
 
 # Check for the presence of an include file and report an error if not found
 #
