@@ -21,6 +21,7 @@ include(CheckIncludeFile)
 include(CheckIncludeFiles)
 include(CheckIncludeFileCXX)
 include(GenerateThrift)
+include(GNUInstallDirs)
 
 # Extract version from VERSION file
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" BM_VERSION)
@@ -104,7 +105,15 @@ include_directories(
 # Find required packages
 find_package(Threads REQUIRED)
 find_package(Boost REQUIRED COMPONENTS thread program_options)
-find_package(jsoncpp REQUIRED)
+find_package(jsoncpp QUIET)
+if(NOT TARGET JsonCpp::JsonCpp)
+  # jsoncpp's CMake files are missing (Arch) or too old to define this target
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(JSONCPP REQUIRED IMPORTED_TARGET jsoncpp)
+  add_library(JsonCpp::JsonCpp INTERFACE IMPORTED)
+  set_target_properties(JsonCpp::JsonCpp PROPERTIES
+    INTERFACE_LINK_LIBRARIES PkgConfig::JSONCPP)
+endif()
 
 # Check for the presence of an include file and report an error if not found
 #
@@ -249,7 +258,14 @@ if(WITH_PDFIXED)
 endif()
 
 if(ENABLE_PACKET_TRACE)
-  find_package(Protobuf REQUIRED)
+  # If WITH_PI found protobuf already, reuse it: mixing find modes fails
+  if(NOT Protobuf_FOUND)
+    # protobuf's package file links abseil (protobuf 22+); FindProtobuf does not
+    find_package(Protobuf CONFIG QUIET)
+    if(NOT Protobuf_FOUND)
+      find_package(Protobuf REQUIRED)
+    endif()
+  endif()
   add_subdirectory(proto)
 endif()
 
