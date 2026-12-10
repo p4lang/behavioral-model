@@ -1608,11 +1608,10 @@ TEST_F(ParserStackBoundsTest, ExtractPastEnd) {
   parse_and_check_error(&packet, ErrorCodeMap::Core::StackOutOfBounds);
 }
 
-TEST_F(ParserStackBoundsTest, DereferencePastEnd) {
+TEST_F(ParserStackBoundsTest, LastHeaderOnEmptyStack) {
   ArithExpression expr;
   expr.push_back_load_header_stack(stack);
-  expr.push_back_load_const(Data(1));
-  expr.push_back_op(ExprOpcode::DEREFERENCE_HEADER_STACK);
+  expr.push_back_op(ExprOpcode::LAST_HEADER_STACK);
   expr.push_back_access_field(0);
   expr.build();
   parse_state.add_set_from_expression(header, 0, expr);

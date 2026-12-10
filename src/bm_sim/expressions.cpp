@@ -77,6 +77,7 @@ ExprOpcodesMap::ExprOpcodesMap() {
     {"dereference_header_stack", ExprOpcode::DEREFERENCE_HEADER_STACK},
     {"dereference_union_stack", ExprOpcode::DEREFERENCE_UNION_STACK},
     {"last_stack_index", ExprOpcode::LAST_STACK_INDEX},
+    {"last_header_stack", ExprOpcode::LAST_HEADER_STACK},
     {"size_stack", ExprOpcode::SIZE_STACK},
     {"access_field", ExprOpcode::ACCESS_FIELD},
     {"access_union_header", ExprOpcode::ACCESS_UNION_HEADER},
@@ -180,6 +181,7 @@ ExprOpcodesUtils::get_opcode_type(ExprOpcode opcode) {
     case ExprOpcode::DATA_TO_BOOL:
       return ExprType::BOOL;
     case ExprOpcode::LOAD_HEADER:
+    case ExprOpcode::LAST_HEADER_STACK:
     case ExprOpcode::DEREFERENCE_HEADER_STACK:
     case ExprOpcode::ACCESS_UNION_HEADER:
       return ExprType::HEADER;
@@ -784,8 +786,10 @@ Expression::eval_(const PHV &phv,
         temps->push_header(&hs->at(rd->get<size_t>()));
         break;
 
-      // LAST_STACK_INDEX seems a little redundant given SIZE_STACK, but I don't
-      // exclude in the future to do some sanity checking for LAST_STACK_INDEX
+      case ExprOpcode::LAST_HEADER_STACK:
+        temps->push_header(&temps->pop_header_stack()->get_last());
+        break;
+
       case ExprOpcode::LAST_STACK_INDEX:
         hs = temps->pop_header_stack();
         data_temps[op.data_dest_index].set(hs->get_count() - 1);
