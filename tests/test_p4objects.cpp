@@ -321,6 +321,45 @@ TEST(P4Objects, ParseVset) {
 
 extern bool WITH_VALGRIND;  // defined in main.cpp
 
+TEST(P4Objects, ShortCircuitLastHeader) {
+  std::ifstream input(fs::path(TESTDATADIR) / "header_stack.json");
+  Json::Value config, conditional;
+  input >> config;
+  std::istringstream definition(R"({
+    "name": "check", "id": 0, "true_next": null, "false_next": null,
+    "expression": {"type": "expression", "value": {
+      "left": {"type": "expression", "value": {
+        "op": "valid", "right": {"type": "header", "value": "hdr[0]"}
+      }},
+      "right": {"type": "expression", "value": {
+        "op": "valid", "right": {"type": "expression", "value": {
+          "op": "last_header_stack",
+          "right": {"type": "header_stack", "value": "hdr"}
+        }}
+      }}
+    }}
+  })");
+  definition >> conditional;
+  for (const std::string op : {"or", "and"}) {
+    conditional["expression"]["value"]["op"] = op;
+    config["pipelines"][0]["conditionals"][0] = conditional;
+    P4Objects objects;
+    LookupStructureFactory factory;
+    std::istringstream stream(config.toStyledString());
+    ASSERT_EQ(0, objects.init_objects(&stream, &factory));
+    auto phv = objects.get_phv_factory().create();
+    auto *check = objects.get_conditional("check");
+    // Changing validity does not advance the stack cursor.
+    if (op == "or") phv->get_header("hdr[0]").mark_valid();
+    EXPECT_EQ(op == "or", check->eval(*phv));
+    if (op == "or")
+      phv->get_header("hdr[0]").mark_invalid();
+    else
+      phv->get_header("hdr[0]").mark_valid();
+    EXPECT_THROW(check->eval(*phv), parser_exception_core);
+  }
+}
+
 // We are being more conservative in how we enable arithmetic on header stack
 // fields now, since the introduction of the assign_stack core primitive. This
 // test therefore had to be changed, as arith is enabled on all stack fields.

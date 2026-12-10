@@ -103,6 +103,18 @@ TEST_F(ExpressionsTest, FieldRef) {
   EXPECT_EQ(&phv->get_field(testHeader2, 3), &data);
 }
 
+TEST_F(ExpressionsTest, LastHeaderRef) {
+  Expression expr;
+  expr.push_back_load_header_stack(testHeaderStack);
+  expr.push_back_op(ExprOpcode::LAST_HEADER_STACK);
+  expr.build();
+  auto &stack = phv->get_header_stack(testHeaderStack);
+  stack.push_back();
+  stack.push_back();
+  phv->get_header(testHeader2).mark_invalid();
+  EXPECT_EQ(&phv->get_header(testHeader2), &expr.eval_header(phv.get()));
+}
+
 TEST_F(ExpressionsTest, OutOfBoundsStackAccess) {
   Expression expr;
   expr.push_back_load_header_stack(testHeaderStack);
@@ -110,8 +122,6 @@ TEST_F(ExpressionsTest, OutOfBoundsStackAccess) {
   expr.push_back_op(ExprOpcode::DEREFERENCE_HEADER_STACK);
   expr.build();
 
-  // At the moment, we simply throw an exception which should crash the bmv2
-  // process unless it is caught somewhere (e.g. in the target code). In the
-  // future, we may log an error message as well.
+  // Outside a parser, the caller still receives an out-of-range exception.
   EXPECT_THROW(expr.eval_header(phv.get()), std::out_of_range);
 }

@@ -16,7 +16,7 @@ on each attribute.
 
 ## Current bmv2 JSON format version
 
-The version described in this document is *2.24*.
+The version described in this document is *2.25*.
 
 The major version number will be increased by the compiler only when
 backward-compatibility of the JSON format is broken. After a major version
@@ -63,7 +63,8 @@ the register array name and the second is an `expression` used to evaluate the
 index.
 - if `type` is `stack_field`, `value` is a JSON 2-tuple, where the first item is
 the header stack name and the second is the field member name. This is used to
-access a field in the last valid header instance in the stack.
+access a field in the last extracted header instance in the stack. If the stack
+is empty, evaluating this operand in a parser raises `StackOutOfBounds`.
 - if `type` is `union_stack_field`, `value` is a JSON 3-tuple, where the first item is
 the header union stack name, the second is the union member name and the third
 is the field member name. This can be used exclusively in the `transition_key`
@@ -112,6 +113,12 @@ and `right` would be the JSON representation of `4`.
   - stack header access (`op` is `dereference_header_stack`): `left` is a
 `header_stack` and `right` needs to evaluate to a valid index inside the stack;
 the expression produces a `header`.
+  - last extracted header (`op` is `last_header_stack`): unary operation on
+a `header_stack` that produces a `header`. Evaluating it in a parser before
+the first element raises `StackOutOfBounds`. Unlike this operation,
+`last_stack_index` only produces a number.
+  - Boolean `and` and `or` evaluate their right operand only if their left
+operand does not determine the result.
   - last valid index in a stack (`op` is `last_stack_index`): unary operation
 which takes a `header_stack` and produces the index of the last valid `header`
 in the stack as a data value.

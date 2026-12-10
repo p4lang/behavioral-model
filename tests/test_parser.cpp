@@ -1588,21 +1588,42 @@ TEST_F(ParserPacketTooShortTest, Shift) {
   parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
 }
 
-TEST_F(ParserCoreErrorsTest, StackOutOfBounds) {
-  HeaderType testHeaderType("test_header_t", 0);
-  testHeaderType.push_back_field("f", 8);
-  // for this test, a header stack with a single element is sufficient
-  header_id_t testHeaderStack1(0);
-  header_stack_id_t testHeaderStack(0);
-  phv_factory.push_back_header("test_stack_1", testHeaderStack1,
-                               testHeaderType);
-  phv_factory.push_back_header_stack("test_stack", testHeaderStack,
-                                     testHeaderType, {testHeaderStack1});
+class ParserStackBoundsTest : public ParserCoreErrorsTest {
+ protected:
+  HeaderType header_type{"test_header_t", 0};
+  header_id_t header{0};
+  header_stack_id_t stack{0};
 
+  ParserStackBoundsTest() {
+    header_type.push_back_field("f", 8);
+    phv_factory.push_back_header("header", header, header_type);
+    phv_factory.push_back_header_stack("stack", stack, header_type, {header});
+  }
+};
+
+TEST_F(ParserStackBoundsTest, ExtractPastEnd) {
   auto packet = get_pkt(packet_nbytes);
-  // 2 extracts to ensure we overflow
-  parse_state.add_extract_to_stack(testHeaderStack);
-  parse_state.add_extract_to_stack(testHeaderStack);
+  parse_state.add_extract_to_stack(stack);
+  parse_state.add_extract_to_stack(stack);
+  parse_and_check_error(&packet, ErrorCodeMap::Core::StackOutOfBounds);
+}
+
+TEST_F(ParserStackBoundsTest, LastHeaderOnEmptyStack) {
+  ArithExpression expr;
+  expr.push_back_load_header_stack(stack);
+  expr.push_back_op(ExprOpcode::LAST_HEADER_STACK);
+  expr.push_back_access_field(0);
+  expr.build();
+  parse_state.add_set_from_expression(header, 0, expr);
+  auto packet = get_pkt(packet_nbytes);
+  parse_and_check_error(&packet, ErrorCodeMap::Core::StackOutOfBounds);
+}
+
+TEST_F(ParserStackBoundsTest, SelectLastFieldOnEmptyStack) {
+  ParseSwitchKeyBuilder key;
+  key.push_back_stack_field(stack, 0, 8);
+  parse_state.set_key_builder(key);
+  auto packet = get_pkt(packet_nbytes);
   parse_and_check_error(&packet, ErrorCodeMap::Core::StackOutOfBounds);
 }
 

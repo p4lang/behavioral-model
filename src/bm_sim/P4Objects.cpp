@@ -35,7 +35,7 @@ using std::string;
 namespace {
 
 constexpr int required_major_version = 2;
-constexpr int max_minor_version = 24;
+constexpr int max_minor_version = 25;
 // not needed for now
 // constexpr int min_minor_version = 0;
 
@@ -176,6 +176,19 @@ P4Objects::build_expression(const Json::Value &json_expression,
       assert(typeL == typeR);
       expr->push_back_ternary_op(e1, e2);
       *expr_type = typeL;
+    } else if (op == "and" || op == "or") {
+      // The right operand may read stack.last and reject the packet.
+      build_expression(json_left, expr, &typeL);
+      Expression rhs, constant;
+      build_expression(json_right, &rhs, &typeR);
+      assert(typeL == ExprType::BOOL && typeR == ExprType::BOOL);
+      const bool is_or = op == "or";
+      constant.push_back_load_bool(is_or);
+      if (is_or)
+        expr->push_back_ternary_op(constant, rhs);
+      else
+        expr->push_back_ternary_op(rhs, constant);
+      *expr_type = ExprType::BOOL;
     } else if (op == "==" || op == "!=") {
       build_expression(json_left, expr, &typeL);
       build_expression(json_right, expr, &typeR);
