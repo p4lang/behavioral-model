@@ -63,7 +63,8 @@ the register array name and the second is an `expression` used to evaluate the
 index.
 - if `type` is `stack_field`, `value` is a JSON 2-tuple, where the first item is
 the header stack name and the second is the field member name. This is used to
-access a field in the last valid header instance in the stack.
+access a field in the last extracted header instance in the stack. If the stack
+is empty, evaluating this operand in a parser raises `StackOutOfBounds`.
 - if `type` is `union_stack_field`, `value` is a JSON 3-tuple, where the first item is
 the header union stack name, the second is the union member name and the third
 is the field member name. This can be used exclusively in the `transition_key`
@@ -111,7 +112,8 @@ representation of `(hA.f1 == 9)`, `left` would be the JSON representation of `3`
 and `right` would be the JSON representation of `4`.
   - stack header access (`op` is `dereference_header_stack`): `left` is a
 `header_stack` and `right` needs to evaluate to a valid index inside the stack;
-the expression produces a `header`.
+the expression produces a `header`. If the index is outside the stack's capacity,
+evaluating the expression in a parser raises `StackOutOfBounds`.
   - last valid index in a stack (`op` is `last_stack_index`): unary operation
 which takes a `header_stack` and produces the index of the last valid `header`
 in the stack as a data value.
