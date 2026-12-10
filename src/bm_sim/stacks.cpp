@@ -11,6 +11,7 @@
 #include <bm/bm_sim/stacks.h>
 #include <bm/bm_sim/headers.h>
 #include <bm/bm_sim/header_unions.h>
+#include <bm/bm_sim/parser_error.h>
 
 #include <algorithm>  // std::min
 #include <string>
@@ -224,39 +225,43 @@ Stack<T, ShiftImpl>::reset() {
 template <typename T, typename ShiftImpl>
 T &
 Stack<T, ShiftImpl>::get_last() {
-  return at(next - 1);
+  if (next == 0)
+    throw parser_exception_core(ErrorCodeMap::Core::StackOutOfBounds);
+  return elements[next - 1];
 }
 
 template <typename T, typename ShiftImpl>
 const T &
 Stack<T, ShiftImpl>::get_last() const {
-  return at(next - 1);
+  if (next == 0)
+    throw parser_exception_core(ErrorCodeMap::Core::StackOutOfBounds);
+  return elements[next - 1];
 }
 
 template <typename T, typename ShiftImpl>
 T &
 Stack<T, ShiftImpl>::get_next() {
-  return at(next);
+  assert(next < elements.size() && "stack full");
+  return elements[next];
 }
 
 template <typename T, typename ShiftImpl>
 const T &
 Stack<T, ShiftImpl>::get_next() const {
-  return at(next);
+  assert(next < elements.size() && "stack full");
+  return elements[next];
 }
 
 template <typename T, typename ShiftImpl>
 T &
 Stack<T, ShiftImpl>::at(size_t idx) {
-  if (idx >= elements.size()) throw stack_out_of_range();
-  return elements[idx];
+  return elements.at(idx);
 }
 
 template <typename T, typename ShiftImpl>
 const T &
 Stack<T, ShiftImpl>::at(size_t idx) const {
-  if (idx >= elements.size()) throw stack_out_of_range();
-  return elements[idx];
+  return elements.at(idx);
 }
 
 template <typename T, typename ShiftImpl>

@@ -16,7 +16,7 @@ on each attribute.
 
 ## Current bmv2 JSON format version
 
-The version described in this document is *2.24*.
+The version described in this document is *2.25*.
 
 The major version number will be increased by the compiler only when
 backward-compatibility of the JSON format is broken. After a major version
@@ -112,8 +112,13 @@ representation of `(hA.f1 == 9)`, `left` would be the JSON representation of `3`
 and `right` would be the JSON representation of `4`.
   - stack header access (`op` is `dereference_header_stack`): `left` is a
 `header_stack` and `right` needs to evaluate to a valid index inside the stack;
-the expression produces a `header`. If the index is outside the stack's capacity,
-evaluating the expression in a parser raises `StackOutOfBounds`.
+the expression produces a `header`.
+  - last extracted header (`op` is `last_header_stack`): unary operation on
+a `header_stack` that produces a `header`. Evaluating it in a parser before
+the first element raises `StackOutOfBounds`. Unlike this operation,
+`last_stack_index` only produces a number.
+  - Boolean `and` and `or` evaluate their right operand only if their left
+operand does not determine the result.
   - last valid index in a stack (`op` is `last_stack_index`): unary operation
 which takes a `header_stack` and produces the index of the last valid `header`
 in the stack as a data value.

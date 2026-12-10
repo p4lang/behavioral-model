@@ -1083,12 +1083,7 @@ ParseState::operator()(Packet *pkt, const char *data,
       Debugger::PacketId::make(pkt->get_packet_id(), pkt->get_copy_id()),
       DBG_CTR_PARSE_STATE | get_id());
 
-  const ParseState *next_state;
-  try {
-    next_state = find_next_state(pkt, data, bytes_parsed);
-  } catch (const stack_out_of_range &) {
-    throw parser_exception_core(ErrorCodeMap::Core::StackOutOfBounds);
-  }
+  auto next_state = find_next_state(pkt, data, bytes_parsed);
 
   DEBUGGER_NOTIFY_CTR(
       Debugger::PacketId::make(pkt->get_packet_id(), pkt->get_copy_id()),

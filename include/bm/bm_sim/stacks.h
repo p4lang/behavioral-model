@@ -15,7 +15,6 @@
 #ifndef BM_BM_SIM_STACKS_H_
 #define BM_BM_SIM_STACKS_H_
 
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -26,11 +25,6 @@
 namespace bm {
 
 using header_stack_id_t = p4object_id_t;
-
-class stack_out_of_range : public std::out_of_range {
- public:
-  stack_out_of_range() : std::out_of_range("stack index out of bounds") { }
-};
 
 //! Interface to a P4 stack (of headers or header unions).
 //! A StackIface reference can be used in an action primitive. For example:
