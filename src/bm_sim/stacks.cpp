@@ -224,41 +224,39 @@ Stack<T, ShiftImpl>::reset() {
 template <typename T, typename ShiftImpl>
 T &
 Stack<T, ShiftImpl>::get_last() {
-  assert(next > 0 && "stack empty");
-  return elements[next - 1];
+  return at(next - 1);
 }
 
 template <typename T, typename ShiftImpl>
 const T &
 Stack<T, ShiftImpl>::get_last() const {
-  assert(next > 0 && "stack empty");
-  return elements[next - 1];
+  return at(next - 1);
 }
 
 template <typename T, typename ShiftImpl>
 T &
 Stack<T, ShiftImpl>::get_next() {
-  assert(next < elements.size() && "stack full");
-  return elements[next];
+  return at(next);
 }
 
 template <typename T, typename ShiftImpl>
 const T &
 Stack<T, ShiftImpl>::get_next() const {
-  assert(next < elements.size() && "stack full");
-  return elements[next];
+  return at(next);
 }
 
 template <typename T, typename ShiftImpl>
 T &
 Stack<T, ShiftImpl>::at(size_t idx) {
-  return elements.at(idx);
+  if (idx >= elements.size()) throw stack_out_of_range();
+  return elements[idx];
 }
 
 template <typename T, typename ShiftImpl>
 const T &
 Stack<T, ShiftImpl>::at(size_t idx) const {
-  return elements.at(idx);
+  if (idx >= elements.size()) throw stack_out_of_range();
+  return elements[idx];
 }
 
 template <typename T, typename ShiftImpl>
