@@ -104,7 +104,13 @@ include_directories(
 
 # Find required packages
 find_package(Threads REQUIRED)
-find_package(Boost REQUIRED COMPONENTS thread program_options)
+# FindBoost is deprecated in CMake 3.30+ (CMP0167); use BoostConfig.cmake there
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.30)
+  find_package(Boost CONFIG REQUIRED COMPONENTS thread program_options
+    HINTS ${BOOST_ROOT} $ENV{BOOST_ROOT})
+else()
+  find_package(Boost REQUIRED COMPONENTS thread program_options)
+endif()
 find_package(jsoncpp QUIET)
 if(NOT TARGET JsonCpp::JsonCpp)
   # jsoncpp's CMake files are missing (Arch) or too old to define this target
