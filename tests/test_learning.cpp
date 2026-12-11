@@ -21,7 +21,6 @@
 #include <memory>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <utility>  // for std::pair
 #include <vector>
 
@@ -32,15 +31,12 @@
 using namespace bm;
 
 using std::chrono::milliseconds;
-using std::chrono::duration_cast;
-using std::this_thread::sleep_for;
 
 // Google Test fixture for learning tests
 class LearningTest : public ::testing::Test {
  protected:
-  using clock = std::chrono::high_resolution_clock;
+  ManualClock manual_clock;
 
- protected:
   PHVFactory phv_factory;
 
   const device_id_t device_id = 0;
@@ -60,8 +56,6 @@ class LearningTest : public ::testing::Test {
 
   std::unique_ptr<LearnEngineIface> learn_engine;
 
-  clock::time_point start;
-
   std::unique_ptr<PHVSourceIface> phv_source{nullptr};
 
   LearningTest()
@@ -77,7 +71,6 @@ class LearningTest : public ::testing::Test {
 
   virtual void SetUp() {
     phv_source->set_phv_factory(0, &phv_factory);
-    start = clock::now();
   }
 
   // virtual void TearDown() { }
@@ -88,6 +81,13 @@ class LearningTest : public ::testing::Test {
     learn_engine->list_set_learn_writer(list_id, learn_writer);
     learn_engine->list_push_back_field(list_id, testHeader1, 0);  // test1.f16
     learn_engine->list_init(list_id);
+  }
+
+  // Waits for the list's transmit thread to block with nothing due, then checks
+  // that it has sent nothing.
+  void expect_nothing_sent() {
+    ASSERT_TRUE(manual_clock.wait_until_idle(1));
+    ASSERT_NE(MemoryAccessor::Status::CAN_READ, learn_writer->check_status());
   }
 
   Packet get_pkt() {
@@ -149,10 +149,11 @@ TEST_F(LearningTest, OneSampleTimeout) {
   f.set("0xaba");
 
   learn_engine->learn(list_id, pkt);
+  manual_clock.advance(milliseconds(timeout_ms - 1));
+  expect_nothing_sent();
 
+  manual_clock.advance(milliseconds(1));
   learn_writer->read(buffer, sizeof(buffer));
-
-  clock::time_point end = clock::now();
 
   auto msg_hdr = reinterpret_cast<LearnEngineIface::msg_hdr_t *>(buffer);
   const char *data = buffer + sizeof(LearnEngineIface::msg_hdr_t);
@@ -166,11 +167,6 @@ TEST_F(LearningTest, OneSampleTimeout) {
 
   EXPECT_EQ(data[0], '\x0a');
   EXPECT_EQ(data[1], '\xba');
-
-  // check that the timeout was on time :)
-  unsigned int elapsed = duration_cast<milliseconds>(end - start).count();
-  ASSERT_GT(elapsed, timeout_ms - 20u);
-  ASSERT_LT(elapsed, timeout_ms + 20u);
 }
 
 TEST_F(LearningTest, NoTimeout) {
@@ -184,12 +180,8 @@ TEST_F(LearningTest, NoTimeout) {
 
   learn_engine->learn(list_id, pkt);
 
-  ASSERT_NE(MemoryAccessor::Status::CAN_READ, learn_writer->check_status());
-  sleep_for(milliseconds(1000));
-  // if we still cannot read after 1s, that means that nothing was written
-  // i.e. no timeout happened
-  // 1s was chosen arbitrarily
-  ASSERT_NE(MemoryAccessor::Status::CAN_READ, learn_writer->check_status());
+  manual_clock.advance(milliseconds(1000));
+  expect_nothing_sent();
 }
 
 TEST_F(LearningTest, OneSampleConstData) {
@@ -234,14 +226,16 @@ TEST_F(LearningTest, TwoSampleTimeout) {
   f.set("0xaba");
 
   learn_engine->learn(list_id, pkt);
-  sleep_for(milliseconds(100));
-  ASSERT_NE(MemoryAccessor::Status::CAN_READ, learn_writer->check_status());
+  manual_clock.advance(milliseconds(100));
+  expect_nothing_sent();
 
   f.set("0xabb");
   learn_engine->learn(list_id, pkt);
+  manual_clock.advance(milliseconds(timeout_ms - 100 - 1));
+  expect_nothing_sent();
 
+  manual_clock.advance(milliseconds(1));
   learn_writer->read(buffer, sizeof(buffer));
-  clock::time_point end = clock::now();
 
   auto msg_hdr = reinterpret_cast<LearnEngineIface::msg_hdr_t *>(buffer);
   const char *data = buffer + sizeof(LearnEngineIface::msg_hdr_t);
@@ -253,11 +247,6 @@ TEST_F(LearningTest, TwoSampleTimeout) {
   EXPECT_EQ(data[1], '\xba');
   EXPECT_EQ(data[2], '\x0a');
   EXPECT_EQ(data[3], '\xbb');
-
-  // check that the timeout was on time :)
-  unsigned int elapsed = duration_cast<milliseconds>(end - start).count();
-  ASSERT_GT(elapsed, timeout_ms - 20u);
-  ASSERT_LT(elapsed, timeout_ms + 20u);
 }
 
 TEST_F(LearningTest, Filter) {
@@ -271,8 +260,7 @@ TEST_F(LearningTest, Filter) {
 
   learn_engine->learn(list_id, pkt);
   learn_engine->learn(list_id, pkt);
-  sleep_for(milliseconds(100));
-  ASSERT_NE(MemoryAccessor::Status::CAN_READ, learn_writer->check_status());
+  expect_nothing_sent();
 
   f.set("0xabb");
   learn_engine->learn(list_id, pkt);
@@ -311,8 +299,7 @@ TEST_F(LearningTest, FilterAck) {
   EXPECT_EQ(data[1], '\xba');
 
   learn_engine->learn(list_id, pkt);  // cannot learn a second time
-  sleep_for(milliseconds(100));
-  ASSERT_NE(MemoryAccessor::Status::CAN_READ, learn_writer->check_status());
+  expect_nothing_sent();
 
   // ack and learn again
   ASSERT_EQ(LearnEngineIface::SUCCESS, learn_engine->ack(list_id, 0, 0));
@@ -345,8 +332,7 @@ TEST_F(LearningTest, FilterAcks) {
   ASSERT_EQ(2u, msg_hdr->num_samples);
 
   learn_engine->learn(list_id, pkt);  // cannot learn a second time
-  sleep_for(milliseconds(100));
-  ASSERT_NE(MemoryAccessor::Status::CAN_READ, learn_writer->check_status());
+  expect_nothing_sent();
 
   // ack both samples and learn again
   ASSERT_EQ(LearnEngineIface::SUCCESS, learn_engine->ack(list_id, 0, {0, 1}));
@@ -383,8 +369,7 @@ TEST_F(LearningTest, FilterAckBuffer) {
   ASSERT_EQ(2u, msg_hdr->num_samples);
 
   learn_engine->learn(list_id, pkt);  // cannot learn a second time
-  sleep_for(milliseconds(100));
-  ASSERT_NE(MemoryAccessor::Status::CAN_READ, learn_writer->check_status());
+  expect_nothing_sent();
 
   // ack whole buffer
   ASSERT_EQ(LearnEngineIface::SUCCESS, learn_engine->ack_buffer(list_id, 0));
@@ -410,13 +395,11 @@ TEST_F(LearningTest, TimeoutChange) {
   f.set("0xaba");
 
   auto learn_and_ack = [this, list_id, &pkt](unsigned int tm) {
-    clock::time_point s = clock::now();
     learn_engine->learn(list_id, pkt);
+    manual_clock.advance(milliseconds(tm - 1));
+    expect_nothing_sent();
+    manual_clock.advance(milliseconds(1));
     learn_writer->read(buffer, sizeof(buffer));
-    clock::time_point e = clock::now();
-    unsigned int d = duration_cast<milliseconds>(e - s).count();
-    ASSERT_GT(d, tm - 20u);
-    ASSERT_LT(d, tm + 20u);
     auto msg_hdr = reinterpret_cast<LearnEngineIface::msg_hdr_t *>(buffer);
     // ack to be able to learn on the same packet
     ASSERT_EQ(LearnEngineIface::SUCCESS,
@@ -463,11 +446,6 @@ TEST_F(LearningTest, MaxSamplesChange) {
               learn_engine->ack_buffer(list_id, msg_hdr->buffer_id));
   };
 
-  auto check_not_ready = [this](size_t d = 0u) {
-    sleep_for(milliseconds(d));
-    ASSERT_NE(MemoryAccessor::Status::CAN_READ, learn_writer->check_status());
-  };
-
   auto do_send = [this, list_id](size_t s, size_t start) {
     Packet pkt = get_pkt();
     Field &f = pkt.get_phv()->get_field(testHeader1, 0);
@@ -482,21 +460,21 @@ TEST_F(LearningTest, MaxSamplesChange) {
               learn_engine->list_set_max_samples(list_id, s));
   };
 
-  check_not_ready();
+  expect_nothing_sent();
   do_send(1, 0);
-  check_not_ready(300);
+  expect_nothing_sent();
   do_send(1, 1);
   check_recv(2);
 
-  check_not_ready(300);
+  expect_nothing_sent();
   change_max_samples(1);
-  check_not_ready(300);
+  expect_nothing_sent();
   do_send(1, 0);
   check_recv(1);
 
   change_max_samples(2);
   do_send(1, 0);
-  check_not_ready(300);
+  expect_nothing_sent();
   // we're changing the buffer size to 1, because there is already 1 sample
   // waiting, the learn notification should be ready right away
   change_max_samples(1);
