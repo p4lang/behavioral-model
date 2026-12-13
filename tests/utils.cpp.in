@@ -31,7 +31,7 @@ namespace fs = std::filesystem;
 
 // this is non-portable and will only work on Unix systems
 class CLIWrapperImp {
-public:
+ public:
   CLIWrapperImp(int thrift_port, bool silent) {
     std::string cmd = "PYTHONPATH=$PYTHONPATH:" THRIFT_BINDINGS_DIR
                       " " PYTHON_BIN " " CLI_PATH " --thrift-port " +
@@ -47,7 +47,7 @@ public:
 
   void send_cmd(const std::string &cmd) { fprintf(CLI_f, "%s\n", cmd.c_str()); }
 
-private:
+ private:
   FILE *CLI_f{nullptr};
 };
 
