@@ -2539,6 +2539,15 @@ class RuntimeAPI(cmd.Cmd):
         self.client.bm_reset_state()
 
     @handle_bad_input
+    def do_show_config_md5(self, line):
+        "Show MD5 of the JSON config currently used by the switch"
+        self.exactly_n_args(line.split(), 0)
+        md5sum = self.client.bm_get_config_md5()
+        if isinstance(md5sum, str):
+            md5sum = md5sum.encode("latin1")
+        print("".join("{:02x}".format(b) for b in bytearray(md5sum)))
+
+    @handle_bad_input
     def do_write_config_to_file(self, line):
         "Retrieves the JSON config currently used by the switch and dumps it to user-specified file"
         args = line.split()
