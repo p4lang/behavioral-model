@@ -1874,6 +1874,71 @@ TEST_F(TableIndirectWS, EmptyGroup) {
   lookup(pkt, &hit, &lookup_handle);
 }
 
+// A lookup that yields an empty group runs no action. On a hit, the next node
+// is the first node of the hit branch if the table has one. Otherwise it is
+// the first node of the miss branch if the table has one, or else the node
+// that follows the table when no action runs ("base_default_next").
+TEST_F(TableIndirectWS, EmptyGroupNextNode) {
+  MatchErrorCode rc;
+  grp_hdl_t grp;
+  mbr_hdl_t mbr;
+  entry_handle_t handle;
+  entry_handle_t lookup_handle;
+  bool hit;
+  DummyNode node_action, node_base_default, node_hit, node_miss;
+  DummyNode node_unset;  // lookup() has to overwrite it
+  const ControlFlowNode *next_node;
+
+  table->set_next_node(0, &node_action);
+  table->set_next_node_miss_default(&node_base_default);
+
+  auto pkt = get_pkt(64);
+  Field &f = pkt.get_phv()->get_field(testHeader1, 0);
+
+  rc = action_profile.create_group(&grp);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  rc = add_member(666u, &mbr);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  rc = action_profile.add_member_to_group(mbr, grp);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  rc = add_entry_ws("\x0a\xba", grp, &handle);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  rc = table->set_default_group(grp);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+
+  f.set("0xaba");
+  ASSERT_EQ(&node_action, table->apply_action(&pkt));
+
+  // the entry and the default entry still point to the group
+  rc = action_profile.remove_member_from_group(mbr, grp);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+
+  // hit
+  next_node = &node_unset;
+  const ActionEntry &entry = table->lookup(pkt, &hit, &lookup_handle,
+                                           &next_node);
+  ASSERT_TRUE(hit);
+  ASSERT_EQ(nullptr, entry.action_fn.get_action_fn());
+  ASSERT_EQ(&node_base_default, next_node);
+  ASSERT_EQ(&node_base_default, table->apply_action(&pkt));
+
+  // miss, with the default group
+  f.set("0xabb");
+  next_node = &node_unset;
+  table->lookup(pkt, &hit, &lookup_handle, &next_node);
+  ASSERT_FALSE(hit);
+  ASSERT_EQ(&node_base_default, next_node);
+  ASSERT_EQ(&node_base_default, table->apply_action(&pkt));
+
+  // the P4 program uses the hit / miss result of the table
+  table->set_next_node_hit(&node_hit);
+  table->set_next_node_miss(&node_miss);
+  f.set("0xaba");
+  ASSERT_EQ(&node_hit, table->apply_action(&pkt));
+  f.set("0xabb");
+  ASSERT_EQ(&node_miss, table->apply_action(&pkt));
+}
+
 TEST_F(TableIndirectWS, CustomGroupSelection) {
   using GroupSelectionIface = ActionProfile::GroupSelectionIface;
   using hash_t = ActionProfile::hash_t;
