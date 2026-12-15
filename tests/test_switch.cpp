@@ -213,7 +213,8 @@ TEST(Switch, DeserializeStateViaCLI) {
     CLI.send_cmd("table_set_default forward _drop");
     CLI.send_cmd("table_set_default ipv4_lpm _drop");
     CLI.send_cmd("table_add send_frame rewrite_mac 1 => 00:aa:bb:00:00:00");
-    CLI.send_cmd("meter_array_set_rates ipv4_lpm_meter 10000:5000 100000:20000");
+    CLI.send_cmd("meter_array_set_rates ipv4_lpm_meter "
+                 "10000:5000 100000:20000");
     CLI.send_cmd("serialize_state " + dump_path.string());
     // wipe the dumped entries and add one the dump knows nothing about
     CLI.send_cmd("table_clear send_frame");
