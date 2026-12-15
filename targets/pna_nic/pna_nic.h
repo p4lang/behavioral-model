@@ -40,6 +40,10 @@ class PnaNic : public Switch {
   using TransmitFn = std::function<void(port_t, packet_id_t,
                                         const char *, int)>;
 
+  // packet register set to 1 by drop_packet() and to 0 by send_to_port(); the
+  // last of these calls in the main control decides the fate of the packet
+  static constexpr size_t PACKET_DROP_REG_IDX = 1;
+
 
  private:
   using clock = std::chrono::high_resolution_clock;
