@@ -490,9 +490,31 @@ RuntimeCmd: register_reset myreg1
 ```
 
 
+### serialize_state, deserialize_state
+
+These two commands dump the running switch state to a file and load such a
+dump back into a running switch, without restarting it:
+
+```
+RuntimeCmd: serialize_state state.dump
+RuntimeCmd: deserialize_state state.dump
+```
+
+The dump covers match-table entries (including default entries), action
+profile members and groups, and meter array state -- the same state that
+`--restore-state` loads at startup. Registers, counters, parser value sets
+and multicast state are not part of a dump and are left untouched by
+`deserialize_state`.
+
+Restoring replaces the dumped part of the current state rather than adding
+to it, so entries that exist now but are absent from the dump are removed.
+Packet processing is paused while the dump is loaded. A dump is only valid
+for the exact switch configuration it was taken under: loading one written
+under a different P4 program (or with an old dump format) fails without
+changing the running state, as does a truncated dump.
+
 ```
 TODO: reset_state
-TODO: serialize_state
 TODO: set_crc16_parameters
 TODO: set_crc32_parameters
 TODO: shell

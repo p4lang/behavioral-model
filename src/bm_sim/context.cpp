@@ -840,14 +840,9 @@ Context::serialize(std::ostream *out) {
   return ErrorCode::SUCCESS;
 }
 
-// we assume this is called when the switch is started, just after loading the
-// JSON, so no traffic yet
 Context::ErrorCode
 Context::deserialize(std::istream *in) {
   std::unique_lock<std::shared_mutex> lock(request_mutex);
-  // not really necessary for now (if done before traffic and before RPC server
-  // running)
-  // p4objects_rt->reset_state();
   p4objects_rt->deserialize(in);
   return ErrorCode::SUCCESS;
 }

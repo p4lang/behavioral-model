@@ -27,6 +27,7 @@
 #include <iostream>
 #include <mutex>
 #include <shared_mutex>
+#include <sstream>
 #include <streambuf>
 #include <string>
 #include <vector>
@@ -383,11 +384,21 @@ namespace {
 
 const char serialization_format_version_str[] = "06062016_0";
 
+// deserialize_state() return codes, mirrored in standard.thrift
+const int kDeserializeBadVersion = 1;
+const int kDeserializeConfigMismatch = 2;
+const int kDeserializeCorruptDump = 3;
+
 }  // namespace
 
 RuntimeInterface::ErrorCode
 SwitchWContexts::serialize(std::ostream *out) {
   std::unique_lock<std::mutex> config_lock(config_mutex);
+  return serialize_(out);
+}
+
+RuntimeInterface::ErrorCode
+SwitchWContexts::serialize_(std::ostream *out) {
   (*out) << serialization_format_version_str << "\n";
   std::string md5sum = get_config_md5_();
   (*out) << md5sum << "\n";
@@ -398,25 +409,46 @@ SwitchWContexts::serialize(std::ostream *out) {
   return ErrorCode::SUCCESS;
 }
 
-// we assume that this is not a "runtime" function, but is called when the
-// switch is starting. Thus no lock...
 int
-SwitchWContexts::deserialize(std::istream *in) {
-  std::string md5sum_expected = get_config_md5();
-  // TODO(antonin): use logger functions?
+SwitchWContexts::deserialize_state(std::istream *in) {
+  // reject a foreign dump before touching any live state
   std::string version_str; (*in) >> version_str;
-  if (version_str != std::string(serialization_format_version_str)) {
+  if (!(*in) || version_str != serialization_format_version_str) {
     std::cout << "state dump has an incompatible version\n";
-    return 1;
+    return kDeserializeBadVersion;
   }
   std::string md5sum; (*in) >> md5sum;
-  if (md5sum != md5sum_expected) {
+  if (!(*in) || md5sum != get_config_md5()) {
     std::cout << "state dump input does not match JSON config input\n";
-    return 1;
+    return kDeserializeConfigMismatch;
   }
+  // holding process_packet_mutex stops new packets from being created
+  std::unique_lock<std::shared_mutex> packet_lock(process_packet_mutex);
+  for (cxt_id_t cxt_id = 0; cxt_id < nb_cxts; cxt_id++) {
+    while (phv_source->phvs_in_use(cxt_id) > 0) {
+      std::this_thread::yield();
+    }
+  }
+  std::unique_lock<std::mutex> config_lock(config_mutex);
+  // keep a copy so a dump cut short mid-load cannot strand us half-restored
+  std::stringstream backup;
+  serialize_(&backup);
+  bool loaded = true;
   for (auto &cxt : contexts) {
     ErrorCode rc = cxt.deserialize(in);
-    if (rc != ErrorCode::SUCCESS) return 1;
+    if (rc != ErrorCode::SUCCESS || in->fail()) {
+      loaded = false;
+      break;
+    }
+  }
+  if (!loaded) {
+    std::string header_token;
+    backup >> header_token >> header_token;  // skip version + md5 lines
+    for (auto &cxt : contexts) {
+      cxt.deserialize(&backup);
+    }
+    std::cout << "state dump is corrupt, previous state restored\n";
+    return kDeserializeCorruptDump;
   }
   return 0;
 }
@@ -430,7 +462,7 @@ SwitchWContexts::deserialize_from_file(const std::string &state_dump_path) {
               << " cannot be opened\n";
     return 1;
   }
-  return deserialize(&fs);
+  return deserialize_state(&fs);
 }
 
 int

@@ -48,11 +48,6 @@ class SwitchTest : public Switch {
 
   void start_and_return_() override {
   }
-
-  // needed because the method is protected
-  int deserialize(std::istream *in) {
-    return Switch::deserialize(in);
-  }
 };
 
 // dummy DevMgrIface implementation for testing
@@ -167,7 +162,7 @@ TEST(Switch, SerializeState1) {
   sw.mt_set_default_action(0, "ipv4_lpm", "_drop", ActionData());
   sw.serialize(&s1);
   sw.reset_state();
-  sw.deserialize(&s1);
+  ASSERT_EQ(0, sw.deserialize_state(&s1));
   sw.serialize(&s2);
   ASSERT_EQ(s1.str(), s2.str());
 }
@@ -199,9 +194,69 @@ TEST(Switch, SerializeState2) {
   CLI.send_cmd("meter_set_rates port_meter 8 2:5 10:25");
   sw.serialize(&s1);
   sw.reset_state();
-  sw.deserialize(&s1);
+  ASSERT_EQ(0, sw.deserialize_state(&s1));
   sw.serialize(&s2);
   ASSERT_EQ(s1.str(), s2.str());
+}
+
+TEST(Switch, DeserializeStateViaCLI) {
+  fs::path config_path = fs::path(TESTDATADIR) / fs::path("serialize.json");
+  SwitchTest sw;
+  sw.init_objects(config_path.string(), 0, nullptr);
+  int thrift_port = 10998;
+  bm_runtime::start_server(&sw, thrift_port);
+  fs::path dump_path =
+      fs::temp_directory_path() / fs::path("bmv2_deserialize_state.dump");
+  {
+    CLIWrapper CLI(thrift_port, true);
+    CLI.send_cmd("table_set_default send_frame _drop");
+    CLI.send_cmd("table_set_default forward _drop");
+    CLI.send_cmd("table_set_default ipv4_lpm _drop");
+    CLI.send_cmd("table_add send_frame rewrite_mac 1 => 00:aa:bb:00:00:00");
+    CLI.send_cmd("meter_array_set_rates ipv4_lpm_meter 10000:5000 100000:20000");
+    CLI.send_cmd("serialize_state " + dump_path.string());
+    // wipe the dumped entries and add one the dump knows nothing about
+    CLI.send_cmd("table_clear send_frame");
+    CLI.send_cmd("table_add send_frame rewrite_mac 3 => 00:aa:bb:00:00:09");
+    CLI.send_cmd("deserialize_state " + dump_path.string());
+  }
+  std::stringstream expected, actual;
+  std::ifstream dump_file(dump_path.string(), std::ios::binary);
+  ASSERT_TRUE(dump_file.good());
+  expected << dump_file.rdbuf();
+  sw.serialize(&actual);
+  ASSERT_EQ(expected.str(), actual.str());
+}
+
+TEST(Switch, DeserializeStateRejectsBadDumps) {
+  fs::path config_path = fs::path(TESTDATADIR) / fs::path("serialize.json");
+  SwitchTest sw;
+  sw.init_objects(config_path.string(), 0, nullptr);
+  sw.mt_set_default_action(0, "send_frame", "_drop", ActionData());
+  sw.mt_set_default_action(0, "forward", "_drop", ActionData());
+  sw.mt_set_default_action(0, "ipv4_lpm", "_drop", ActionData());
+  std::stringstream s1;
+  sw.serialize(&s1);
+  const std::string dump = s1.str();
+
+  std::istringstream bad_version("06062016_999\nrest follows\n");
+  EXPECT_EQ(1, sw.deserialize_state(&bad_version));
+
+  // a dump taken under a different config must not load here
+  SwitchTest other;
+  fs::path other_config =
+      fs::path(TESTDATADIR) / fs::path("empty_config.json");
+  other.init_objects(other_config.string(), 0, nullptr);
+  std::stringstream other_dump;
+  other.serialize(&other_dump);
+  EXPECT_EQ(2, sw.deserialize_state(&other_dump));
+
+  std::istringstream truncated(dump.substr(0, dump.size() / 2));
+  EXPECT_EQ(3, sw.deserialize_state(&truncated));
+
+  std::stringstream s2;
+  sw.serialize(&s2);
+  ASSERT_EQ(dump, s2.str());
 }
 
 // TODO(antonin): unify the code for these three test cases?
