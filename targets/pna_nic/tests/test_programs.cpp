@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <mutex>
 #include <queue>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -155,4 +156,27 @@ TEST_F(PNA_ProgramTest, Register) {
     EXPECT_EQ(1u, port);
     EXPECT_EQ(step.second, data);
   }
+}
+
+// pna-random.p4: writes a Random value from [5, 5] and one from [0x10, 0x1f]
+// into the 4 bytes after the Ethernet header.
+TEST_F(PNA_ProgramTest, Random) {
+  ASSERT_NO_FATAL_FAILURE(start("pna-random.json"));
+  const std::string pkt = ethernet('\x00') + std::string(4, '\x00');
+  std::set<int> values;
+  for (int i = 0; i < 32; i++) {
+    ASSERT_NO_FATAL_FAILURE(send(0, pkt));
+    bm::port_t port;
+    std::string data;
+    ASSERT_TRUE(out.pop(&port, &data));
+    ASSERT_EQ(pkt.size(), data.size());
+    EXPECT_EQ(std::string("\x00\x05", 2), data.substr(14, 2));
+    int ranged = (static_cast<unsigned char>(data[16]) << 8) |
+        static_cast<unsigned char>(data[17]);
+    EXPECT_LE(0x10, ranged);
+    EXPECT_GE(0x1f, ranged);
+    values.insert(ranged);
+  }
+  // 32 draws from 16 values are all the same with a probability of 16^-31
+  EXPECT_LT(1u, values.size());
 }
