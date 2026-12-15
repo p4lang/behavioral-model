@@ -17,6 +17,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "pna_nic.h"
 
@@ -179,4 +180,83 @@ TEST_F(PNA_ProgramTest, Random) {
   }
   // 32 draws from 16 values are all the same with a probability of 16^-31
   EXPECT_LT(1u, values.size());
+}
+
+// pna-counter-meter.p4: counts and meters each packet at the index in the low
+// byte of the destination address, and writes the meter color into the low
+// byte of the source address (RED 0, GREEN 1, YELLOW 2). The Counter and the
+// Meter are extern instances; the runtime interface must reach them.
+TEST_F(PNA_ProgramTest, CounterAndMeterRuntime) {
+  using bm::Counter;
+  using bm::Meter;
+  ASSERT_NO_FATAL_FAILURE(start("pna-counter-meter.json"));
+  const std::string c("MainControlImpl.c");
+  const std::string m("MainControlImpl.m");
+
+  // meter 1: a burst of 1 packet and a rate so low that it does not refill
+  const std::vector<Meter::rate_config_t> rates = {
+      Meter::rate_config_t::make(1e-9, 1),
+      Meter::rate_config_t::make(1e-9, 1)};
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            nic.meter_set_rates(0, m, 1, rates));
+  std::vector<Meter::rate_config_t> read_rates;
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            nic.meter_get_rates(0, m, 1, &read_rates));
+  ASSERT_EQ(2u, read_rates.size());
+  EXPECT_EQ(1u, read_rates[0].burst_size);
+  EXPECT_EQ(1u, read_rates[1].burst_size);
+
+  // 3 packets at index 1: GREEN, then RED; 1 at index 2 (no rates): GREEN
+  const char indexes[] = {1, 1, 1, 2};
+  const char colors[] = {1, 0, 0, 1};
+  for (size_t i = 0; i < sizeof(indexes); i++) {
+    ASSERT_NO_FATAL_FAILURE(send(0, ethernet(indexes[i])));
+    bm::port_t port;
+    std::string data;
+    ASSERT_TRUE(out.pop(&port, &data));
+    EXPECT_EQ(colors[i], data[11]) << "packet " << i;
+  }
+
+  bm::MatchTableAbstract::counter_value_t bytes = 0, packets = 0;
+  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS,
+            nic.read_counters(0, c, 1, &bytes, &packets));
+  EXPECT_EQ(3u * 14u, bytes);
+  EXPECT_EQ(3u, packets);
+  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS,
+            nic.read_counters(0, c, 2, &bytes, &packets));
+  EXPECT_EQ(14u, bytes);
+  EXPECT_EQ(1u, packets);
+
+  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS,
+            nic.write_counters(0, c, 1, 100, 10));
+  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS,
+            nic.read_counters(0, c, 1, &bytes, &packets));
+  EXPECT_EQ(100u, bytes);
+  EXPECT_EQ(10u, packets);
+
+  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS, nic.reset_counters(0, c));
+  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS,
+            nic.read_counters(0, c, 1, &bytes, &packets));
+  EXPECT_EQ(0u, bytes);
+  EXPECT_EQ(0u, packets);
+
+  // meter_array_set_rates() sets the rates of every meter
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            nic.meter_array_set_rates(0, m, rates));
+  read_rates.clear();
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            nic.meter_get_rates(0, m, 3, &read_rates));
+  EXPECT_EQ(2u, read_rates.size());
+
+  // wrong indexes and names, including a counter used as a meter and back
+  EXPECT_EQ(Counter::CounterErrorCode::INVALID_INDEX,
+            nic.read_counters(0, c, 4, &bytes, &packets));
+  EXPECT_EQ(Counter::CounterErrorCode::INVALID_COUNTER_NAME,
+            nic.read_counters(0, "MainControlImpl.x", 0, &bytes, &packets));
+  EXPECT_EQ(Counter::CounterErrorCode::INVALID_COUNTER_NAME,
+            nic.read_counters(0, m, 0, &bytes, &packets));
+  EXPECT_EQ(Meter::MeterErrorCode::INVALID_INDEX,
+            nic.meter_set_rates(0, m, 4, rates));
+  EXPECT_EQ(Meter::MeterErrorCode::INVALID_METER_NAME,
+            nic.meter_set_rates(0, c, 0, rates));
 }
