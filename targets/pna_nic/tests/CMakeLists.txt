@@ -68,4 +68,26 @@ set_target_properties(pna_nic_test_hash PROPERTIES
 add_test(NAME pna_nic/test_hash
   COMMAND pna_nic_test_hash)
 
+add_executable(pna_nic_test_programs
+  main.cpp
+  test_programs.cpp
+)
+
+target_link_libraries(pna_nic_test_programs
+  pnanic
+  gtest
+  bmapps
+)
+
+target_include_directories(pna_nic_test_programs PRIVATE
+  ..
+)
+
+set_target_properties(pna_nic_test_programs PROPERTIES
+  OUTPUT_NAME test_programs
+)
+
+add_test(NAME pna_nic/test_programs
+  COMMAND pna_nic_test_programs)
+
 # FIXME: do we want the test_all target?
