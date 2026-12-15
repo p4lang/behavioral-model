@@ -43,4 +43,6 @@ testdata/pna-drop-packet.json \
 testdata/pna-register.p4 \
 testdata/pna-register.json \
 testdata/pna-random.p4 \
-testdata/pna-random.json
+testdata/pna-random.json \
+testdata/pna-counter-meter.p4 \
+testdata/pna-counter-meter.json
