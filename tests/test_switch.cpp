@@ -10,6 +10,7 @@
 
 #include <bm/bm_runtime/bm_runtime.h>
 #include <bm/bm_sim/switch.h>
+#include <bm/bm_sim/transport.h>
 #include <gtest/gtest.h>
 
 #include <filesystem>
@@ -202,6 +203,68 @@ TEST(Switch, SerializeState2) {
   sw.deserialize(&s1);
   sw.serialize(&s2);
   ASSERT_EQ(s1.str(), s2.str());
+}
+
+TEST(Switch, ValidateConfigOnly) {
+  fs::path config_path = fs::path(TESTDATADIR) / fs::path("serialize.json");
+  std::string config_str = config_path.string();
+  char prog[] = "test_switch";
+  char validate_flag[] = "--validate-config";
+  char restore_flag[] = "--restore-state";
+  char *argv[] = {prog, validate_flag, config_str.data(), nullptr};
+  // death tests in this gtest only capture stderr, so check the exit code
+  EXPECT_EXIT({
+    SwitchTest sw;
+    sw.init_from_command_line_options(
+        3, argv, nullptr,
+        std::shared_ptr<TransportIface>(TransportIface::make_dummy().release()),
+        std::unique_ptr<DevMgrIface>(new MyDevMgr()));
+  }, ::testing::ExitedWithCode(0), "");
+
+  // a dump taken under this same config validates too
+  SwitchTest helper;
+  helper.init_objects(config_str, 0, nullptr);
+  std::stringstream matching_dump;
+  helper.serialize(&matching_dump);
+  fs::path dump_path =
+      fs::temp_directory_path() / fs::path("bmv2_validate_match.dump");
+  {
+    std::ofstream out(dump_path.string(), std::ios::binary);
+    out << matching_dump.str();
+  }
+  std::string dump_str = dump_path.string();
+  char *argv_restore[] = {prog, validate_flag, restore_flag, dump_str.data(),
+                          config_str.data(), nullptr};
+  EXPECT_EXIT({
+    SwitchTest sw;
+    sw.init_from_command_line_options(
+        5, argv_restore, nullptr,
+        std::shared_ptr<TransportIface>(TransportIface::make_dummy().release()),
+        std::unique_ptr<DevMgrIface>(new MyDevMgr()));
+  }, ::testing::ExitedWithCode(0), "");
+
+  // a dump taken under a different config is rejected before the exit
+  SwitchTest other;
+  fs::path other_config =
+      fs::path(TESTDATADIR) / fs::path("empty_config.json");
+  other.init_objects(other_config.string(), 0, nullptr);
+  std::stringstream foreign_dump;
+  other.serialize(&foreign_dump);
+  fs::path foreign_path =
+      fs::temp_directory_path() / fs::path("bmv2_validate_foreign.dump");
+  {
+    std::ofstream out(foreign_path.string(), std::ios::binary);
+    out << foreign_dump.str();
+  }
+  std::string foreign_str = foreign_path.string();
+  char *argv_foreign[] = {prog, validate_flag, restore_flag, foreign_str.data(),
+                          config_str.data(), nullptr};
+  SwitchTest sw;
+  EXPECT_EQ(1, sw.init_from_command_line_options(
+                   5, argv_foreign, nullptr,
+                   std::shared_ptr<TransportIface>(
+                       TransportIface::make_dummy().release()),
+                   std::unique_ptr<DevMgrIface>(new MyDevMgr())));
 }
 
 // TODO(antonin): unify the code for these three test cases?
