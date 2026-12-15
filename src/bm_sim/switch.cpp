@@ -257,19 +257,8 @@ SwitchWContexts::init_from_options_parser(
   if (status != 0) return status;
 
   if (parser.validate_config_only) {
-    // load the dump too, so a config/state mismatch shows up before a restart
-    if (parser.state_file_path != "") {
-      status = deserialize_from_file(parser.state_file_path);
-      if (status != 0) return status;
-    }
-    std::string md5sum = get_config_md5();
-    std::cout << "configuration is valid";
-    if (!parser.no_p4) {
-      std::cout << " (config md5: "
-                << ByteContainer(md5sum.data(), md5sum.size()).to_hex()
-                << ")";
-    }
-    std::cout << std::endl;
+    status = validate_config(parser);
+    if (status != 0) return status;
     std::exit(0);
   }
 
@@ -448,6 +437,24 @@ SwitchWContexts::deserialize_from_file(const std::string &state_dump_path) {
     return 1;
   }
   return deserialize(&fs);
+}
+
+int
+SwitchWContexts::validate_config(const OptionsParser &parser) {
+  // load the dump too, so a config/state mismatch shows up before a restart
+  if (parser.state_file_path != "") {
+    int status = deserialize_from_file(parser.state_file_path);
+    if (status != 0) return status;
+  }
+  std::string md5sum = get_config_md5();
+  std::cout << "configuration is valid";
+  if (!parser.no_p4) {
+    std::cout << " (config md5: "
+              << ByteContainer(md5sum.data(), md5sum.size()).to_hex()
+              << ")";
+  }
+  std::cout << std::endl;
+  return 0;
 }
 
 int

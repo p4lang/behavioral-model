@@ -880,6 +880,9 @@ class SwitchWContexts : public DevMgr, public RuntimeInterface {
   int deserialize(std::istream *in);
   int deserialize_from_file(const std::string &state_dump_path);
 
+  // 0 iff config and --restore-state dump (if any) are usable together
+  int validate_config(const OptionsParser &parser);
+
  private:
   int init_objects(std::istream *is, device_id_t dev_id,
                    std::shared_ptr<TransportIface> transport);

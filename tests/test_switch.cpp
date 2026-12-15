@@ -9,8 +9,8 @@
  */
 
 #include <bm/bm_runtime/bm_runtime.h>
+#include <bm/bm_sim/options_parse.h>
 #include <bm/bm_sim/switch.h>
-#include <bm/bm_sim/transport.h>
 #include <gtest/gtest.h>
 
 #include <filesystem>
@@ -53,6 +53,11 @@ class SwitchTest : public Switch {
   // needed because the method is protected
   int deserialize(std::istream *in) {
     return Switch::deserialize(in);
+  }
+
+  // needed because the method is protected
+  int validate_config(const OptionsParser &parser) {
+    return Switch::validate_config(parser);
   }
 };
 
@@ -211,15 +216,21 @@ TEST(Switch, ValidateConfigOnly) {
   char prog[] = "test_switch";
   char validate_flag[] = "--validate-config";
   char restore_flag[] = "--restore-state";
-  char *argv[] = {prog, validate_flag, config_str.data(), nullptr};
-  // death tests in this gtest only capture stderr, so check the exit code
-  EXPECT_EXIT({
+
+  // the config on its own is valid, and the flag actually reaches the parser
+  {
     SwitchTest sw;
-    sw.init_from_command_line_options(
-        3, argv, nullptr,
-        std::shared_ptr<TransportIface>(TransportIface::make_dummy().release()),
-        std::unique_ptr<DevMgrIface>(new MyDevMgr()));
-  }, ::testing::ExitedWithCode(0), "");
+    sw.init_objects(config_str, 0, nullptr);
+    OptionsParser parser;
+    char *argv[] = {prog, validate_flag, config_str.data(), nullptr};
+    parser.parse(3, argv, nullptr);
+    ASSERT_TRUE(parser.validate_config_only);
+    ::testing::internal::CaptureStdout();
+    EXPECT_EQ(0, sw.validate_config(parser));
+    std::string output = ::testing::internal::GetCapturedStdout();
+    EXPECT_NE(std::string::npos,
+              output.find("configuration is valid (config md5: "));
+  }
 
   // a dump taken under this same config validates too
   SwitchTest helper;
@@ -233,17 +244,20 @@ TEST(Switch, ValidateConfigOnly) {
     out << matching_dump.str();
   }
   std::string dump_str = dump_path.string();
-  char *argv_restore[] = {prog, validate_flag, restore_flag, dump_str.data(),
-                          config_str.data(), nullptr};
-  EXPECT_EXIT({
+  {
     SwitchTest sw;
-    sw.init_from_command_line_options(
-        5, argv_restore, nullptr,
-        std::shared_ptr<TransportIface>(TransportIface::make_dummy().release()),
-        std::unique_ptr<DevMgrIface>(new MyDevMgr()));
-  }, ::testing::ExitedWithCode(0), "");
+    sw.init_objects(config_str, 0, nullptr);
+    OptionsParser parser;
+    char *argv[] = {prog, validate_flag, restore_flag, dump_str.data(),
+                    config_str.data(), nullptr};
+    parser.parse(5, argv, nullptr);
+    ::testing::internal::CaptureStdout();
+    EXPECT_EQ(0, sw.validate_config(parser));
+    std::string output = ::testing::internal::GetCapturedStdout();
+    EXPECT_NE(std::string::npos, output.find("configuration is valid"));
+  }
 
-  // a dump taken under a different config is rejected before the exit
+  // a dump taken under a different config is rejected
   SwitchTest other;
   fs::path other_config =
       fs::path(TESTDATADIR) / fs::path("empty_config.json");
@@ -257,14 +271,15 @@ TEST(Switch, ValidateConfigOnly) {
     out << foreign_dump.str();
   }
   std::string foreign_str = foreign_path.string();
-  char *argv_foreign[] = {prog, validate_flag, restore_flag, foreign_str.data(),
-                          config_str.data(), nullptr};
-  SwitchTest sw;
-  EXPECT_EQ(1, sw.init_from_command_line_options(
-                   5, argv_foreign, nullptr,
-                   std::shared_ptr<TransportIface>(
-                       TransportIface::make_dummy().release()),
-                   std::unique_ptr<DevMgrIface>(new MyDevMgr())));
+  {
+    SwitchTest sw;
+    sw.init_objects(config_str, 0, nullptr);
+    OptionsParser parser;
+    char *argv[] = {prog, validate_flag, restore_flag, foreign_str.data(),
+                    config_str.data(), nullptr};
+    parser.parse(5, argv, nullptr);
+    EXPECT_EQ(1, sw.validate_config(parser));
+  }
 }
 
 // TODO(antonin): unify the code for these three test cases?
