@@ -101,3 +101,24 @@ TEST_F(PNA_ProgramTest, GenericPnaP4) {
   expected[11] = '\x05';
   EXPECT_EQ(expected, data);
 }
+
+// pna-drop-packet.p4: the low byte of the destination address selects the
+// calls of drop_packet() and send_to_port(); the last call decides.
+TEST_F(PNA_ProgramTest, DropPacket) {
+  ASSERT_NO_FATAL_FAILURE(start("pna-drop-packet.json"));
+  // 1: drop; 2: drop, then send to port 2; 3: send to port 2, then drop;
+  // 4: send to port 1
+  for (char c : {'\x01', '\x02', '\x03', '\x04'})
+    ASSERT_NO_FATAL_FAILURE(send(0, ethernet(c)));
+
+  // packets go through the NIC in order: only cases 2 and 4 come out
+  bm::port_t port;
+  std::string data;
+  ASSERT_TRUE(out.pop(&port, &data));
+  EXPECT_EQ(2u, port);
+  EXPECT_EQ(ethernet('\x02'), data);
+  ASSERT_TRUE(out.pop(&port, &data));
+  EXPECT_EQ(1u, port);
+  EXPECT_EQ(ethernet('\x04'), data);
+  EXPECT_FALSE(out.pop(&port, &data, std::chrono::milliseconds(200)));
+}

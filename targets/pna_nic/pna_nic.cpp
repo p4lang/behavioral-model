@@ -102,6 +102,7 @@ PnaNic::receive_(port_t port_num, const char *buffer, int len) {
   // using packet register 0 to store length, this register will be updated for
   // each add_header / remove_header primitive call
   packet->set_register(PACKET_LENGTH_REG_IDX, len);
+  packet->set_register(PACKET_DROP_REG_IDX, 0);
 
   input_buffer.push_front(std::move(packet));
   return 0;
@@ -201,6 +202,11 @@ PnaNic::main_thread() {
     Pipeline *main_mau = this->get_pipeline("main_control");
     main_mau->apply(packet.get());
     packet->reset_exit();
+
+    if (packet->get_register(PACKET_DROP_REG_IDX)) {
+      BMLOG_DEBUG_PKT(*packet, "Dropping packet at the end of main control");
+      continue;
+    }
 
     Deparser *deparser = this->get_deparser("main_deparser");
     deparser->deparse(packet.get());
