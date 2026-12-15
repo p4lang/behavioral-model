@@ -17,6 +17,7 @@
 
 #include <nanomsg/pubsub.h>
 
+#include <functional>
 #include <vector>
 #include <string>
 #include <mutex>
@@ -29,7 +30,8 @@ class NNEventListener {
   enum NNEventType {
     TABLE_HIT = 12,
     TABLE_MISS = 13,
-    ACTION_EXECUTE = 14
+    ACTION_EXECUTE = 14,
+    CONFIG_CHANGE = 999
   };
 
   struct NNEvent {
@@ -42,6 +44,12 @@ class NNEventListener {
   ~NNEventListener();
 
   void start();
+
+  // Calls publish_config_change until this listener receives a
+  // CONFIG_CHANGE event. Returns false if timeout_ms passes first.
+  bool wait_for_subscription(
+      const std::function<void()> &publish_config_change,
+      unsigned int timeout_ms = 10000);
 
   void get_and_remove_events(const std::string &pid,
                              std::vector<NNEvent> *pevents,
@@ -58,6 +66,8 @@ class NNEventListener {
   std::thread receive_thread{};
   bool stop_receive_thread{false};
   bool started{false};
+  // A CONFIG_CHANGE event has arrived.
+  bool subscribed{false};
   mutable std::mutex mutex{};
   mutable std::condition_variable cond_new_event{};
 };
