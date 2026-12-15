@@ -118,3 +118,23 @@ TEST_F(PNA_ParseTest, Parse) {
     EXPECT_EQ(std::string(pkt, sizeof(pkt)),
               std::string(recv_buffer, recv_size));
 }
+
+// reset_state() used to reset a packet replication engine that pna_nic
+// does not have, and crashed
+TEST_F(PNA_ParseTest, ResetState) {
+    ASSERT_EQ(bm::RuntimeInterface::ErrorCode::SUCCESS,
+              test_pna_nic->reset_state());
+
+    // the NIC still processes packets
+    const char pkt[] = {'\x00', '\x11', '\x22', '\x33', '\x44', '\x55',
+                        '\x00', '\x66', '\x77', '\x88', '\x99', '\xaa',
+                        '\x08', '\x00'};
+    packet_inject.send(1, pkt, sizeof(pkt));
+    ASSERT_TRUE(wait_for_packet(std::chrono::seconds(10)));
+    char recv_buffer[kMaxBufSize];
+    int recv_port = -1;
+    size_t recv_size = receiver.read(recv_buffer, sizeof(recv_buffer),
+                                     &recv_port);
+    EXPECT_EQ(std::string(pkt, sizeof(pkt)),
+              std::string(recv_buffer, recv_size));
+}
