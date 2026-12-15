@@ -479,6 +479,10 @@ PsaSwitch::ingress_thread() {
 
       packet->restore_buffer_state(packet_in_state);
       phv->reset_metadata();
+      // reset_metadata() clears ingress_port, but a resubmitted packet keeps
+      // the ingress_port of the original packet (PSA spec, section 6.1)
+      phv->get_field("psa_ingress_parser_input_metadata.ingress_port").set(
+          ingress_port);
       phv->get_field("psa_ingress_parser_input_metadata.packet_path").set(
           PACKET_PATH_RESUBMIT);
 
