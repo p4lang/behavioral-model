@@ -39,4 +39,6 @@ testdata/pna-demo-L2-one-table.json \
 testdata/pna-generic.p4 \
 testdata/pna-generic.json \
 testdata/pna-drop-packet.p4 \
-testdata/pna-drop-packet.json
+testdata/pna-drop-packet.json \
+testdata/pna-register.p4 \
+testdata/pna-register.json

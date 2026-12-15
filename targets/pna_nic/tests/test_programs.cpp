@@ -122,3 +122,37 @@ TEST_F(PNA_ProgramTest, DropPacket) {
   EXPECT_EQ(ethernet('\x04'), data);
   EXPECT_FALSE(out.pop(&port, &data, std::chrono::milliseconds(200)));
 }
+
+// pna-register.p4: each packet carries a register operation (write, index,
+// value) after its Ethernet header; the register has 4 elements, so indexes
+// 4 and above are out of bounds. A write has no effect on the packet, a read
+// puts the value it reads into the packet.
+TEST_F(PNA_ProgramTest, Register) {
+  ASSERT_NO_FATAL_FAILURE(start("pna-register.json"));
+  auto op = [](char write, char index, const std::string &value) {
+    return ethernet('\x00') + std::string(1, write) + std::string(1, index) +
+        value;
+  };
+  const std::string v1("\x11\x22\x33\x44", 4);
+  const std::string v2("\xaa\xaa\xaa\xaa", 4);
+  const std::string v3("\xde\xad\xbe\xef", 4);
+  const std::string zero(4, '\x00');
+  const std::pair<std::string, std::string> steps[] = {
+    {op(1, 2, v1), op(1, 2, v1)},    // regs[2] = v1
+    {op(0, 2, zero), op(0, 2, v1)},  // read regs[2]
+    {op(1, 9, v2), op(1, 9, v2)},    // write out of bounds: no effect
+    {op(0, 9, v3), op(0, 9, v3)},    // read out of bounds: value unchanged
+    {op(0, 0, v3), op(0, 0, zero)},  // the other registers are still 0
+    {op(0, 1, v3), op(0, 1, zero)},
+    {op(0, 3, v3), op(0, 3, zero)},
+    {op(0, 2, v3), op(0, 2, v1)},
+  };
+  for (const auto &step : steps) {
+    ASSERT_NO_FATAL_FAILURE(send(0, step.first));
+    bm::port_t port;
+    std::string data;
+    ASSERT_TRUE(out.pop(&port, &data));
+    EXPECT_EQ(1u, port);
+    EXPECT_EQ(step.second, data);
+  }
+}
