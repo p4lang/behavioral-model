@@ -116,8 +116,9 @@ PnaNic::~PnaNic() {
 
 void
 PnaNic::reset_target_state_() {
+  // pna_nic has no packet replication engine (unlike psa_switch, it never
+  // adds a McSimplePreLAG component), so there is no target state to reset
   bm::Logger::get()->debug("Resetting pna_nic target-specific state");
-  get_component<McSimplePreLAG>()->reset_state();
 }
 
 uint64_t
