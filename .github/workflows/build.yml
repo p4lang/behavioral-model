@@ -50,9 +50,9 @@ jobs:
         push: false
         tags: p4lang/behavioral-model:test-build
         build-args: IMAGE_TYPE=test
-        cache-from: type=gha
+        cache-from: type=gha,scope=pi-test
         # A cache write must not fail the build.
-        cache-to: type=gha,mode=max,ignore-error=true
+        cache-to: type=gha,scope=pi-test,mode=max,ignore-error=true
     - name: Run tests in Docker image
       run: |
         docker run --rm p4lang/behavioral-model:test-build \
@@ -68,9 +68,9 @@ jobs:
         context: .
         load: true
         tags: p4lang/behavioral-model:${{ steps.get-tag.outputs.tag }}
-        cache-from: type=gha
+        cache-from: type=gha,scope=pi-prod
         # A cache write must not fail the build.
-        cache-to: type=gha,mode=max,ignore-error=true
+        cache-to: type=gha,scope=pi-prod,mode=max,ignore-error=true
     - name: Smoke test production image
       run: |
         docker run --rm p4lang/behavioral-model:${{ steps.get-tag.outputs.tag }} \
@@ -81,7 +81,7 @@ jobs:
         context: .
         push: true
         tags: p4lang/behavioral-model:${{ steps.get-tag.outputs.tag }}
-        cache-from: type=gha
+        cache-from: type=gha,scope=pi-prod
 
   build-no-pi:
     if: ${{ github.repository == 'p4lang/behavioral-model' && github.ref == 'refs/heads/main' }}
@@ -101,9 +101,9 @@ jobs:
         push: false
         tags: p4lang/behavioral-model:test-build-no-pi
         build-args: IMAGE_TYPE=test
-        cache-from: type=gha
+        cache-from: type=gha,scope=nopi-test
         # A cache write must not fail the build.
-        cache-to: type=gha,mode=max,ignore-error=true
+        cache-to: type=gha,scope=nopi-test,mode=max,ignore-error=true
     - name: Run tests in Docker image
       run: |
         docker run --rm p4lang/behavioral-model:test-build-no-pi \
@@ -120,9 +120,9 @@ jobs:
         file: Dockerfile.noPI
         load: true
         tags: p4lang/behavioral-model:no-pi
-        cache-from: type=gha
+        cache-from: type=gha,scope=nopi-prod
         # A cache write must not fail the build.
-        cache-to: type=gha,mode=max,ignore-error=true
+        cache-to: type=gha,scope=nopi-prod,mode=max,ignore-error=true
     - name: Smoke test no-PI production image
       run: |
         docker run --rm p4lang/behavioral-model:no-pi simple_switch --version
@@ -133,4 +133,4 @@ jobs:
         file: Dockerfile.noPI
         push: true
         tags: p4lang/behavioral-model:no-pi
-        cache-from: type=gha
+        cache-from: type=gha,scope=nopi-prod
