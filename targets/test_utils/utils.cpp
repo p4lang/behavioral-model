@@ -64,7 +64,7 @@ NNEventListener::get_and_remove_events(const std::string &pid,
                                        std::vector<NNEvent> *pevents,
                                        size_t num_events,
                                        unsigned int timeout_ms) {
-  using clock = std::chrono::system_clock;
+  using clock = std::chrono::steady_clock;
   clock::time_point tp_start = clock::now();
   clock::time_point tp_end = tp_start + std::chrono::milliseconds(timeout_ms);
   std::unique_lock<std::mutex> lock(mutex);

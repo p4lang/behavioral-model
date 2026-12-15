@@ -54,7 +54,7 @@ class NNEventListener {
   void get_and_remove_events(const std::string &pid,
                              std::vector<NNEvent> *pevents,
                              size_t num_events,
-                             unsigned int timeout_ms = 1000);
+                             unsigned int timeout_ms = 10000);
 
  private:
   void receive_loop();
