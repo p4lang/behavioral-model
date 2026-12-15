@@ -269,6 +269,7 @@ P4Objects::build_expression(const Json::Value &json_expression,
     auto header_union_id = get_header_union_id_cfg(json_value.asString());
     expr->push_back_load_header_union(header_union_id);
     *expr_type = ExprType::UNION;
+    enable_union_arith(header_union_id);
   } else if (type == "header_union_stack") {
     auto header_union_stack_id = get_header_union_stack_id_cfg(
         json_value.asString());
@@ -443,6 +444,7 @@ P4Objects::process_single_param(ActionFn* action_fn,
     const auto header_union_name = cfg_parameter["value"].asString();
     auto header_union_id = get_header_union_id_cfg(header_union_name);
     action_fn->parameter_push_back_header_union(header_union_id);
+    enable_union_arith(header_union_id);
   } else if (type == "header_union_stack") {
     const auto header_union_stack_name = cfg_parameter["value"].asString();
     auto header_union_stack_id = get_header_union_stack_id_cfg(
@@ -669,6 +671,12 @@ P4Objects::init_header_types(const Json::Value &cfg_root) {
             is_signed, is_saturating);
       } else {
         int field_bit_width = cfg_field[1].asInt();
+        if (field_bit_width < 0) {
+          throw json_exception(
+              EFormat() << "Invalid negative bitwidth '" << field_bit_width
+                        << "' for field '" << field_name << "'",
+              cfg_field);
+        }
         header_type->push_back_field(
             field_name, field_bit_width, is_signed, is_saturating);
       }
@@ -1101,8 +1109,15 @@ P4Objects::init_parsers(const Json::Value &cfg_root, InitState *init_state) {
                           << "arguments, expected " << 1,
                 cfg_parser_op);
           }
-          auto shift_bytes = static_cast<size_t>(cfg_parameters[0].asInt());
-          parse_state->add_shift(shift_bytes);
+          int shift_bytes_int = cfg_parameters[0].asInt();
+          if (shift_bytes_int < 0) {
+            throw json_exception(
+                EFormat() << "Parser 'shift' operation requires "
+                          << "a non-negative number of bytes, got "
+                          << shift_bytes_int,
+                cfg_parser_op);
+          }
+          parse_state->add_shift(static_cast<size_t>(shift_bytes_int));
         } else if (op_type == "advance") {
           if (cfg_parameters.size() != 1) {
             throw json_exception(
@@ -2582,6 +2597,14 @@ P4Objects::enable_arith(header_id_t header_id) {
     }
   }
   phv_factory.enable_all_field_arith(header_id);
+}
+
+void
+P4Objects::enable_union_arith(header_union_id_t header_union_id) {
+  for (const auto &entry : header_id_to_union_pos) {
+    if (entry.second.union_id == header_union_id)
+      enable_arith(entry.first);
+  }
 }
 
 ActionFn *

@@ -9,6 +9,7 @@ add_library(bmpi STATIC
   src/pi_act_prof_imp.cpp
   src/pi_counter_imp.cpp
   src/pi_meter_imp.cpp
+  src/pi_register_imp.cpp
   src/pi_learn_imp.cpp
   src/pi_mc_imp.cpp
   src/pi_clone_imp.cpp
@@ -40,8 +41,8 @@ if(WITH_TARGETS)
 endif()
 
 install(TARGETS bmpi
-  LIBRARY DESTINATION lib
-  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 
 install(FILES bm/PI/pi.h

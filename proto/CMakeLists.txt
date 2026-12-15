@@ -14,7 +14,7 @@ set(PROTO_CPP_FILES
 add_custom_command(
   OUTPUT ${PROTO_CPP_FILES}
   COMMAND mkdir -p ${PROTOC_GEN_CPP_DIR}
-  COMMAND ${Protobuf_PROTOC_EXECUTABLE} ${PROTO_SRC} --cpp_out ${PROTOC_GEN_CPP_DIR} ${PROTOFLAGS}
+  COMMAND protobuf::protoc ${PROTO_SRC} --cpp_out ${PROTOC_GEN_CPP_DIR} ${PROTOFLAGS}
   DEPENDS ${PROTO_SRC}
   COMMENT "Generating protobuf files for packet trace"
 )

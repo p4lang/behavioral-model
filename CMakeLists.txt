@@ -4,11 +4,13 @@
 
 cmake_minimum_required(VERSION 3.10)
 
-# Use ccache if it is installed
-find_program(CCACHE_PROGRAM ccache)
-if(CCACHE_PROGRAM)
-    MESSAGE(STATUS "Enabling ccache")
-    set_property(GLOBAL PROPERTY RULE_LAUNCH_COMPILE "${CCACHE_PROGRAM}")
+option(ENABLE_CCACHE "Use ccache as the compiler launcher when it is installed" ON)
+if(ENABLE_CCACHE)
+    find_program(CCACHE_PROGRAM ccache)
+    if(CCACHE_PROGRAM)
+        MESSAGE(STATUS "Enabling ccache")
+        set_property(GLOBAL PROPERTY RULE_LAUNCH_COMPILE "${CCACHE_PROGRAM}")
+    endif()
 endif()
 
 # Add cmake modules path
@@ -19,6 +21,7 @@ include(CheckIncludeFile)
 include(CheckIncludeFiles)
 include(CheckIncludeFileCXX)
 include(GenerateThrift)
+include(GNUInstallDirs)
 
 # Extract version from VERSION file
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" BM_VERSION)
@@ -101,8 +104,22 @@ include_directories(
 
 # Find required packages
 find_package(Threads REQUIRED)
-find_package(Boost REQUIRED COMPONENTS thread program_options)
-find_package(jsoncpp REQUIRED)
+# FindBoost is deprecated in CMake 3.30+ (CMP0167); use BoostConfig.cmake there
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.30)
+  find_package(Boost CONFIG REQUIRED COMPONENTS thread program_options
+    HINTS ${BOOST_ROOT} $ENV{BOOST_ROOT})
+else()
+  find_package(Boost REQUIRED COMPONENTS thread program_options)
+endif()
+find_package(jsoncpp QUIET)
+if(NOT TARGET JsonCpp::JsonCpp)
+  # jsoncpp's CMake files are missing (Arch) or too old to define this target
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(JSONCPP REQUIRED IMPORTED_TARGET jsoncpp)
+  add_library(JsonCpp::JsonCpp INTERFACE IMPORTED)
+  set_target_properties(JsonCpp::JsonCpp PROPERTIES
+    INTERFACE_LINK_LIBRARIES PkgConfig::JSONCPP)
+endif()
 
 # Check for the presence of an include file and report an error if not found
 #
@@ -247,7 +264,14 @@ if(WITH_PDFIXED)
 endif()
 
 if(ENABLE_PACKET_TRACE)
-  find_package(Protobuf REQUIRED)
+  # If WITH_PI found protobuf already, reuse it: mixing find modes fails
+  if(NOT Protobuf_FOUND)
+    # protobuf's package file links abseil (protobuf 22+); FindProtobuf does not
+    find_package(Protobuf CONFIG QUIET)
+    if(NOT Protobuf_FOUND)
+      find_package(Protobuf REQUIRED)
+    endif()
+  endif()
   add_subdirectory(proto)
 endif()
 
