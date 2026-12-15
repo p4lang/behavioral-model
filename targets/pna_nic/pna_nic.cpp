@@ -47,10 +47,10 @@ PnaNic::PnaNic(bool enable_swap)
     }),
     start(clock::now())
     {
-  add_required_field("pna_main_parser_input_metadata", "recirculated");
+  // recirculated is not required: the metadata of the generic pna.p4 of p4c
+  // do not have it (they have loopedback instead), only those of bmv2/pna.p4
   add_required_field("pna_main_parser_input_metadata", "input_port");
 
-  add_required_field("pna_main_input_metadata", "recirculated");
   add_required_field("pna_main_input_metadata", "timestamp");
   add_required_field("pna_main_input_metadata", "parser_error");
   add_required_field("pna_main_input_metadata", "class_of_service");
@@ -95,7 +95,8 @@ PnaNic::receive_(port_t port_num, const char *buffer, int len) {
   // metadata to known values as given as input to the parser
   phv->reset_metadata();
   
-  phv->get_field("pna_main_parser_input_metadata.recirculated").set(0);
+  if (phv->has_field("pna_main_parser_input_metadata.recirculated"))
+    phv->get_field("pna_main_parser_input_metadata.recirculated").set(0);
   phv->get_field("pna_main_parser_input_metadata.input_port").set(port_num);
 
   // using packet register 0 to store length, this register will be updated for
@@ -187,8 +188,10 @@ PnaNic::main_thread() {
     parser->parse(packet.get());
 
     // pass relevant values from main parser
-    phv->get_field("pna_main_input_metadata.recirculated").set(
-        phv->get_field("pna_main_parser_input_metadata.recirculated"));
+    if (phv->has_field("pna_main_input_metadata.recirculated")) {
+      phv->get_field("pna_main_input_metadata.recirculated").set(
+          phv->get_field("pna_main_parser_input_metadata.recirculated"));
+    }
     phv->get_field("pna_main_input_metadata.parser_error").set(
         packet->get_error_code().get());
     phv->get_field("pna_main_input_metadata.class_of_service").set(0);

@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 The P4 Language Consortium
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// Loads small programs compiled with p4c-bm2-pna (sources in testdata/) into
+// pna_nic and checks how they process packets.
+
+#include <gtest/gtest.h>
+
+#include <bm/bm_sim/transport.h>
+
+#include <chrono>
+#include <condition_variable>
+#include <filesystem>
+#include <mutex>
+#include <queue>
+#include <string>
+#include <utility>
+
+#include "pna_nic.h"
+
+namespace fs = std::filesystem;
+
+namespace {
+
+// Collects the packets transmitted by the NIC.
+class PacketCollector {
+ public:
+  void push(bm::port_t port, const char *buffer, int len) {
+    std::lock_guard<std::mutex> lock(mutex);
+    packets.emplace(port, std::string(buffer, len));
+    cv.notify_all();
+  }
+
+  // Waits for the next packet; returns false if none comes before timeout.
+  bool pop(bm::port_t *port, std::string *data,
+           std::chrono::milliseconds timeout = std::chrono::seconds(5)) {
+    std::unique_lock<std::mutex> lock(mutex);
+    if (!cv.wait_for(lock, timeout, [this] { return !packets.empty(); }))
+      return false;
+    *port = packets.front().first;
+    *data = packets.front().second;
+    packets.pop();
+    return true;
+  }
+
+ private:
+  std::mutex mutex;
+  std::condition_variable cv;
+  std::queue<std::pair<bm::port_t, std::string> > packets;
+};
+
+// Ethernet header with the given last byte of the destination address
+std::string ethernet(char dst_last_byte) {
+  std::string pkt("\x00\x11\x22\x33\x44\x00"   // dst_addr
+                  "\x00\x66\x77\x88\x99\xaa"   // src_addr
+                  "\x08\x00", 14);              // ether_type
+  pkt[5] = dst_last_byte;
+  return pkt;
+}
+
+}  // namespace
+
+class PNA_ProgramTest : public ::testing::Test {
+ protected:
+  // Loads testdata/<json_name> into the NIC and starts it.
+  void start(const std::string &json_name) {
+    fs::path json_path = fs::path(TESTDATADIR) / json_name;
+    ASSERT_EQ(0, nic.init_objects(json_path.string(), 0,
+                                  bm::TransportIface::make_dummy()));
+    nic.set_dev_mgr_packet_in(0, "inproc://pna_program_test", nullptr);
+    nic.set_transmit_fn([this](bm::port_t port, bm::packet_id_t,
+                               const char *buffer, int len) {
+      out.push(port, buffer, len);
+    });
+    nic.start_and_return();
+  }
+
+  void send(bm::port_t port, const std::string &pkt) {
+    ASSERT_EQ(0, nic.receive(port, pkt.data(), static_cast<int>(pkt.size())));
+  }
+
+  // declared before the NIC, so that it outlives the NIC threads
+  PacketCollector out;
+  bm::pna::PnaNic nic;
+};
+
+// pna-generic.p4 is compiled with the generic pna.p4, whose metadata have
+// no recirculated field. It writes the input port into the last byte of the
+// source address and sends the packet to port 2.
+TEST_F(PNA_ProgramTest, GenericPnaP4) {
+  ASSERT_NO_FATAL_FAILURE(start("pna-generic.json"));
+  const std::string pkt = ethernet('\x00');
+  ASSERT_NO_FATAL_FAILURE(send(5, pkt));
+
+  bm::port_t port;
+  std::string data;
+  ASSERT_TRUE(out.pop(&port, &data));
+  EXPECT_EQ(2u, port);
+  std::string expected = pkt;
+  expected[11] = '\x05';
+  EXPECT_EQ(expected, data);
+}
