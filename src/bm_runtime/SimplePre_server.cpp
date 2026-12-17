@@ -15,6 +15,10 @@
 #include <bm/bm_sim/logger.h>
 #include <bm/thrift/stdcxx.h>
 
+#include <string>
+
+#include "pre_utils.h"
+
 namespace bm_runtime { namespace simple_pre {
 
 using namespace bm;
@@ -57,7 +61,10 @@ public:
     Logger::get()->trace("bm_mc_node_create");
     McSimplePre::l1_hdl_t l1_hdl;
     McSimplePre::McReturnCode error_code = pres.at(cxt_id)->mc_node_create(
-        rid, McSimplePre::PortMap(port_map), &l1_hdl);
+        rid,
+        bm_runtime::to_set<McSimplePre::PortMap, InvalidMcOperation>(
+            port_map, McOperationErrorCode::ERROR),
+        &l1_hdl);
     if(error_code != McSimplePre::SUCCESS) {
       InvalidMcOperation imo;
       imo.code = (McOperationErrorCode::type) error_code;
@@ -102,7 +109,9 @@ public:
   void bm_mc_node_update(const int32_t cxt_id, const BmMcL1Handle l1_handle, const BmMcPortMap& port_map) {
     Logger::get()->trace("bm_mc_node_update");
     McSimplePre::McReturnCode error_code = pres.at(cxt_id)->mc_node_update(
-        l1_handle, McSimplePre::PortMap(port_map));
+        l1_handle,
+        bm_runtime::to_set<McSimplePre::PortMap, InvalidMcOperation>(
+            port_map, McOperationErrorCode::ERROR));
     if(error_code != McSimplePre::SUCCESS) {
       InvalidMcOperation imo;
       imo.code = (McOperationErrorCode::type) error_code;
