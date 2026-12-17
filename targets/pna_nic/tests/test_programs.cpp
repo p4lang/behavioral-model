@@ -9,6 +9,7 @@
 
 #include <bm/bm_sim/transport.h>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
@@ -16,6 +17,7 @@
 #include <queue>
 #include <set>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -259,4 +261,35 @@ TEST_F(PNA_ProgramTest, CounterAndMeterRuntime) {
             nic.meter_set_rates(0, m, 4, rates));
   EXPECT_EQ(Meter::MeterErrorCode::INVALID_METER_NAME,
             nic.meter_set_rates(0, c, 0, rates));
+}
+
+// The control plane sets the rates of a meter while a packet thread runs it.
+// Built with -fsanitize=thread, this test shows a data race on the meter if
+// the runtime calls do not hold the lock of the Meter extern instance.
+TEST_F(PNA_ProgramTest, SetMeterRatesWhileMetering) {
+  using bm::Meter;
+  ASSERT_NO_FATAL_FAILURE(start("pna-counter-meter.json"));
+  const std::string m("MainControlImpl.m");
+  const std::vector<Meter::rate_config_t> rates = {
+      Meter::rate_config_t::make(1e-9, 1),
+      Meter::rate_config_t::make(1e-9, 1)};
+  std::atomic<bool> stop{false};
+  std::thread control([&] {
+    while (!stop) {
+      nic.meter_set_rates(0, m, 1, rates);
+      nic.meter_array_set_rates(0, m, rates);
+    }
+  });
+  const std::string pkt = ethernet(1);
+  size_t received = 0;
+  for (int i = 0; i < 200; i++) {
+    if (nic.receive(0, pkt.data(), static_cast<int>(pkt.size())) != 0) break;
+    bm::port_t port;
+    std::string data;
+    if (!out.pop(&port, &data)) break;
+    received++;
+  }
+  stop = true;
+  control.join();
+  EXPECT_EQ(200u, received);
 }
