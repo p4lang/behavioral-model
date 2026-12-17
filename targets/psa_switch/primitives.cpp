@@ -306,11 +306,14 @@ class count : public ActionPrimitive<CounterArray &, const Data &> {
 
 REGISTER_PRIMITIVE(count);
 
+// PSA v1.2 section 7.9: a read at an out-of-bounds index returns an
+// unspecified value (the destination is left unchanged, as in simple_switch)
+// and a write at an out-of-bounds index has no effect. The index is checked in
+// every build, not only without NDEBUG.
 class register_read
   : public ActionPrimitive<Field &, const RegisterArray &, const Data &> {
   void operator ()(Field &dst, const RegisterArray &src, const Data &idx) {
     auto i = idx.get_uint();
-#ifndef NDEBUG
     if (i >= src.size()) {
         BMLOG_ERROR_PKT(get_packet(),
                         "Attempted to read register '{}' with size {}"
@@ -319,7 +322,6 @@ class register_read
                         src.get_name(), src.size(), i);
         return;
     }
-#endif  // NDEBUG
     dst.set(src[i]);
     BMLOG_TRACE_PKT(get_packet(),
                     "Read register '{}' at index {} read value {}",
@@ -333,7 +335,6 @@ class register_write
   : public ActionPrimitive<RegisterArray &, const Data &, const Data &> {
   void operator ()(RegisterArray &dst, const Data &idx, const Data &src) {
     auto i = idx.get_uint();
-#ifndef NDEBUG
     if (i >= dst.size()) {
         BMLOG_ERROR_PKT(get_packet(),
                         "Attempted to write register '{}' with size {}"
@@ -342,7 +343,6 @@ class register_write
                         dst.get_name(), dst.size(), i);
         return;
     }
-#endif  // NDEBUG
     dst[i].set(src);
     BMLOG_TRACE_PKT(get_packet(),
                     "Wrote register '{}' at index {} with value {}",
