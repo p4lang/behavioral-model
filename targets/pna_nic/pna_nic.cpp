@@ -193,6 +193,8 @@ PnaNic::meter_array_set_rates(
   auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
   auto *meter = dynamic_cast<PNA_Meter *>(ex.get());
   if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
+  // A packet thread holds this lock while it runs Meter.execute()
+  auto lock = meter->_unique_lock();
   return meter->set_rates(configs);
 }
 
@@ -205,6 +207,8 @@ PnaNic::meter_set_rates(cxt_id_t cxt_id,
   if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
   if (idx >= meter->size())
     return Meter::MeterErrorCode::INVALID_INDEX;
+  // A packet thread holds this lock while it runs Meter.execute()
+  auto lock = meter->_unique_lock();
   return meter->get_meter(idx).set_rates(configs);
 }
 
