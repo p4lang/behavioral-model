@@ -162,3 +162,32 @@ TEST_F(MetersTest, PreColor) {
   ASSERT_EQ(RED, meter.execute(pkt, RED));
   ASSERT_EQ(GREEN, meter.execute(pkt));
 }
+
+// Color-aware trTCM (RFC 2698): a RED packet takes no tokens, and a YELLOW
+// packet takes tokens from the peak bucket only.
+TEST_F(MetersTest, trTCMPreColorTokens) {
+  const color_t GREEN = 0;
+  const color_t YELLOW = 1;
+  const color_t RED = 2;
+
+  // committed: burst size of 1, peak: burst size of 2, no refill
+  Meter::rate_config_t committed_rate = {0.000000001, 1};
+  Meter::rate_config_t peak_rate = {0.000000001, 2};
+
+  Packet pkt = get_pkt(128);
+  auto t = Meter::clock::time_point{};
+
+  Meter meter_1(MeterType::PACKETS, 2);
+  meter_1.set_rates({committed_rate, peak_rate});
+  meter_1.reset_time_origin(t);
+  ASSERT_EQ(RED, meter_1.execute(pkt, RED, t));
+  ASSERT_EQ(GREEN, meter_1.execute(pkt, GREEN, t));
+
+  Meter meter_2(MeterType::PACKETS, 2);
+  meter_2.set_rates({committed_rate, peak_rate});
+  meter_2.reset_time_origin(t);
+  ASSERT_EQ(YELLOW, meter_2.execute(pkt, YELLOW, t));
+  ASSERT_EQ(GREEN, meter_2.execute(pkt, GREEN, t));
+  // the YELLOW and GREEN packets used up the peak bucket
+  ASSERT_EQ(RED, meter_2.execute(pkt, GREEN, t));
+}

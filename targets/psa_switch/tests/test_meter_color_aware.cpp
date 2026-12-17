@@ -106,6 +106,25 @@ TEST_F(PSA_MeterColorAwareTest, ExhaustedMeterGivesRed) {
   EXPECT_EQ(RED, execute(2, YELLOW));
 }
 
+// A RED packet takes no tokens, and a YELLOW packet takes tokens from the
+// peak bucket only (RFC 2698).
+TEST_F(PSA_MeterColorAwareTest, PreColorTokens) {
+  // committed bucket of 1 token, peak bucket of 2, (almost) no refill
+  std::vector<Meter::rate_config_t> rates = {
+      Meter::rate_config_t::make(1e-9, 1), Meter::rate_config_t::make(1e-9, 2)};
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            meter.get_meter(0).set_rates(rates));
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            meter.get_meter(1).set_rates(rates));
+
+  EXPECT_EQ(RED, execute(0, RED));
+  EXPECT_EQ(GREEN, execute(0, GREEN));
+
+  EXPECT_EQ(YELLOW, execute(1, YELLOW));
+  EXPECT_EQ(GREEN, execute(1, GREEN));
+  EXPECT_EQ(RED, execute(1, GREEN));  // the peak bucket is empty
+}
+
 TEST_F(PSA_MeterColorAwareTest, OutOfBoundsIndex) {
   color().set(0xab);
   execute(10, GREEN);
