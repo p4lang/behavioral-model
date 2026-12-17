@@ -21,7 +21,6 @@ include(CheckIncludeFile)
 include(CheckIncludeFiles)
 include(CheckIncludeFileCXX)
 include(GenerateThrift)
-include(GNUInstallDirs)
 
 # Extract version from VERSION file
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" BM_VERSION)
@@ -34,6 +33,9 @@ project(behavioral-model
   HOMEPAGE_URL "https://github.com/p4lang/behavioral-model"
   LANGUAGES CXX C
 )
+
+# Needs the languages enabled by project() to pick the platform's libdir
+include(GNUInstallDirs)
 
 # Enable testing
 include(CTest)
