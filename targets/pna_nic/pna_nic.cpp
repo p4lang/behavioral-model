@@ -127,7 +127,8 @@ PnaNic::~PnaNic() {
 void
 PnaNic::reset_target_state_() {
   // pna_nic has no packet replication engine (unlike psa_switch, it never
-  // adds a McSimplePreLAG component), so there is no target state to reset
+  // adds a McSimplePreLAG component), so there is no target state to reset;
+  // the Counter and Meter externs are reset with the other P4 objects
   bm::Logger::get()->debug("Resetting pna_nic target-specific state");
 }
 

@@ -263,6 +263,46 @@ TEST_F(PNA_ProgramTest, CounterAndMeterRuntime) {
             nic.meter_set_rates(0, c, 0, rates));
 }
 
+// reset_state() resets the Counter and Meter extern instances too.
+TEST_F(PNA_ProgramTest, CounterAndMeterResetState) {
+  using bm::Counter;
+  using bm::Meter;
+  ASSERT_NO_FATAL_FAILURE(start("pna-counter-meter.json"));
+  const std::string c("MainControlImpl.c");
+  const std::string m("MainControlImpl.m");
+  const std::vector<Meter::rate_config_t> rates = {
+      Meter::rate_config_t::make(1e-9, 1),
+      Meter::rate_config_t::make(1e-9, 1)};
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            nic.meter_set_rates(0, m, 1, rates));
+
+  // a packet at index 1 is counted, GREEN, and takes the only tokens
+  bm::port_t port;
+  std::string data;
+  ASSERT_NO_FATAL_FAILURE(send(0, ethernet(1)));
+  ASSERT_TRUE(out.pop(&port, &data));
+  ASSERT_EQ(14u, data.size());
+  EXPECT_EQ(1, data[11]);
+
+  ASSERT_EQ(bm::RuntimeInterface::ErrorCode::SUCCESS, nic.reset_state());
+
+  bm::MatchTableAbstract::counter_value_t bytes = 1, packets = 1;
+  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS,
+            nic.read_counters(0, c, 1, &bytes, &packets));
+  EXPECT_EQ(0u, bytes);
+  EXPECT_EQ(0u, packets);
+  std::vector<Meter::rate_config_t> read_rates;
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            nic.meter_get_rates(0, m, 1, &read_rates));
+  EXPECT_TRUE(read_rates.empty());
+
+  // the meter has no rates any more: GREEN, not RED
+  ASSERT_NO_FATAL_FAILURE(send(0, ethernet(1)));
+  ASSERT_TRUE(out.pop(&port, &data));
+  ASSERT_EQ(14u, data.size());
+  EXPECT_EQ(1, data[11]);
+}
+
 // The control plane sets the rates of a meter while a packet thread runs it.
 // Built with -fsanitize=thread, this test shows a data race on the meter if
 // the runtime calls do not hold the lock of the Meter extern instance.

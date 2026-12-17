@@ -45,6 +45,8 @@ class PNA_Counter : public bm::ExternType {
 
   Counter::CounterErrorCode reset_counters();
 
+  void reset_state() override;
+
   size_t size() const { return _counter->size(); };
 
  private:

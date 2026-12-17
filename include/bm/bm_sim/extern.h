@@ -151,6 +151,10 @@ class ExternType {
 
   virtual void init() { }
 
+  //! Called by reset_state() of the switch, with the lock of the instance
+  //! held. An extern instance with state of its own resets it here.
+  virtual void reset_state() { }
+
  protected:
   void _add_attribute(const std::string &name, void *ptr) {
     attributes[name] = ptr;

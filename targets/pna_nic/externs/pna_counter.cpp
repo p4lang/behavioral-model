@@ -42,6 +42,10 @@ Counter::CounterErrorCode PNA_Counter::reset_counters() {
   return _counter->reset_counters();
 }
 
+void PNA_Counter::reset_state() {
+  _counter->reset_state();
+}
+
 BM_REGISTER_EXTERN_W_NAME(Counter, PNA_Counter);
 BM_REGISTER_EXTERN_W_NAME_METHOD(Counter, PNA_Counter, count, const Data &);
 
