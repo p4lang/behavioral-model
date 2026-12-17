@@ -33,7 +33,7 @@ endforeach()
 add_custom_target(genthrift_thrift_src DEPENDS ${ALL_THRIFT_CPP_FILES})
 
 # Create runtimestubs library
-add_library(runtimestubs STATIC ${ALL_THRIFT_CPP_FILES})
+add_library(runtimestubs SHARED ${ALL_THRIFT_CPP_FILES})
 
 target_link_libraries(runtimestubs
   ${THRIFT_LIBRARIES}
