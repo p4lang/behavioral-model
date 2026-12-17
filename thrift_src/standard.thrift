@@ -734,5 +734,9 @@ service Standard {
     3:string resource_name
   ) throws (1:InvalidIdLookup ouch)
 
-  string bm_serialize_state()
+  // binary, not string: the dump header carries the raw config md5 bytes
+  binary bm_serialize_state()
+
+  // returns 0 on success, 1 bad dump version, 2 config md5 mismatch, 3 corrupt dump; state untouched on error
+  i32 bm_deserialize_state(1:binary state)
 }
