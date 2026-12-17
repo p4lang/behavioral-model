@@ -34,6 +34,9 @@ class PSA_Meter : public bm::ExternType {
 
   void execute(const Data &index, Data &value);
 
+  // color-aware execute(index, color) of psa.p4; color is a PSA_MeterColor_t
+  void execute_color_aware(const Data &index, const Data &color, Data &value);
+
   Meter &get_meter(size_t idx);
 
   const Meter &get_meter(size_t idx) const;
