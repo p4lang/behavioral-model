@@ -632,6 +632,9 @@ attributes for these objects are:
   table
   - `next_tables`: maps each action to a next table name. Alternatively, maps
   special string `__HIT__` and `__MISS__` to a next table name. See Note 3 below.
+  - `base_default_next`: an optional attribute, the name of the next control
+  flow node to execute when the table misses and executes no action, or null if
+  this is the end of the pipeline. See Note 4 below.
   - `direct_meters`: the name of the associated direct meter array, or null if
   the match table has no associated meter array
   - `default_entry`: an optional JSON item which can force the default entry for
@@ -717,6 +720,30 @@ of these ways:
   next nodes to execute next, after the table is applied.  If you do
   not use that construct, then the next node to be executed will be
   the same for all actions.
+
+Note 4: A table executes no action on a miss if it has no default
+entry, i.e. its definition has no `default_entry` key and the control
+plane has not set a default action (or, for a table with an action
+profile, a default member or group), or has reset the default entry.
+This is not the same as executing `NoAction`: no action at all is
+executed.  The next node is then the one named by `base_default_next`,
+and the pipeline ends if the key is absent or its value is null.
+`base_default_next` is not used in these cases:
++ If `next_tables` contains the key `__MISS__`, every miss continues
+  with the `__MISS__` node.
++ Once the table has a default entry, from `default_entry` or set by
+  the control plane, a miss continues with the node that `next_tables`
+  gives for the default action.
+
+p4c includes `base_default_next` in every table it creates.  Its value
+is null if `next_tables` contains `__HIT__` and `__MISS__`.  Otherwise
+it is the node that follows the table's `apply` call in the P4 program.
+For `switch (t1.apply().action_run)`, this is the node after the whole
+`switch` statement, not the destination of its `default` label.  As
+p4c does not include `default_entry` in tables with action profiles or
+action selectors (see Note 2), a miss on such a table continues with
+`base_default_next` until the control plane sets a default member or
+group.
 
 The `match_type` for the table needs to follow the following rules:
 - If one match field is `range`, the table `match_type` has to be `range`
