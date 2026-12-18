@@ -26,6 +26,8 @@
 #include <utility>  // for std::pair
 #include <vector>
 
+#include "register_protection.h"
+
 using namespace bm;
 
 /* Frame (66 bytes) */
@@ -1742,33 +1744,49 @@ TEST_F(ParserMethodCallTest, SetField) {
 
 TEST_F(ParserMethodCallTest, RegisterSync) {
   RegisterArray register_array("register_test", 0, 128u, 32u);
-  ActionFn action_fn("test_action", 0, 0);
-  auto primitive_spin = ActionOpcodesMap::get_instance()->get_primitive(
-      "RegisterSpin");
-  constexpr unsigned int msecs_to_sleep(1000u);
-  action_fn.push_back_primitive(primitive_spin.get());
+  RegisterProtectionGate parser_gate, action_gate;
+  RegisterArrayWait parser_primitive(&parser_gate);
+  RegisterArrayWait action_primitive(&action_gate);
+  RegisterLockProbe probe(register_array);
+  ActionFn parser_fn("parser_action", 0, 0);
+  parser_fn.push_back_primitive(&parser_primitive);
+  parser_fn.parameter_push_back_register_array(&register_array);
+  parse_state.add_method_call(&parser_fn);
+
+  ActionFn action_fn("direct_action", 1, 0);
+  action_fn.push_back_primitive(&action_primitive);
   action_fn.parameter_push_back_register_array(&register_array);
-  action_fn.parameter_push_back_const(Data(msecs_to_sleep));
-  parse_state.add_method_call(&action_fn);
-  auto pkt = get_pkt();
-  ActionFnEntry testActionFnEntry(&action_fn);
+  ActionFnEntry action_entry(&action_fn);
+  auto parser_pkt = get_pkt();
+  auto action_pkt = get_pkt();
+  EXPECT_TRUE(probe.can_acquire());
 
-  using clock = std::chrono::system_clock;
-  clock::time_point start = clock::now();
+  RegisterProtectionWorkers workers({&parser_gate, &action_gate});
+  workers.start([this, &parser_pkt] {
+    parse_and_check_no_error(&parser_pkt);
+  });
+  const bool parser_entered = parser_gate.wait_for_entries(1);
+  EXPECT_TRUE(parser_entered) << "Parser method did not enter its primitive";
+  if (parser_entered) {
+    EXPECT_FALSE(probe.can_acquire())
+        << "Parser method did not hold register lock";
+  }
 
-  // access same register through parser method call and direct action call,
-  // check that the 2 calls are executing sequentially
-  std::thread t([this, &pkt]() { this->parse_and_check_no_error(&pkt); });
-  testActionFnEntry(&pkt);
-  t.join();
-
-  clock::time_point end = clock::now();
-
-  constexpr unsigned int expected_timedelta = msecs_to_sleep * 2;
-  auto timedelta = std::chrono::duration_cast<std::chrono::milliseconds>(
-      end - start).count();
-  ASSERT_LT(expected_timedelta * 0.95, timedelta);
-  ASSERT_GT(expected_timedelta * 1.2, timedelta);
+  // A separate direct action must use the same array mutex.
+  workers.start([&] { action_entry(&action_pkt); });
+  parser_gate.release();
+  workers.join_first();  // parser lock cannot mask a missing direct-action lock
+  const bool action_entered = action_gate.wait_for_entries(1);
+  EXPECT_TRUE(action_entered) << "Direct action did not enter its primitive";
+  if (action_entered) {
+    EXPECT_FALSE(probe.can_acquire())
+        << "Direct action did not hold register lock";
+  }
+  action_gate.release();
+  workers.join();
+  EXPECT_FALSE(workers.had_exception());
+  EXPECT_EQ(1u, register_array.at(0).get_uint());
+  EXPECT_TRUE(probe.can_acquire());
 }
 
 class ParserShiftTest : public ParserTestGeneric {

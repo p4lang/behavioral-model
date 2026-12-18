@@ -16,12 +16,13 @@
 #include <bm/bm_sim/P4Objects.h>
 
 #include <memory>
-#include <chrono>
 #include <thread>
 #include <functional>
 
 #include <cassert>
 #include <string>
+
+#include "register_protection.h"
 
 using namespace bm;
 
@@ -843,146 +844,143 @@ TEST_F(ActionsTest, UniquePrimitivesForEachP4Objects) {
 
 class ActionsTestRegisterProtection : public ActionsTest {
  protected:
-  static constexpr unsigned int msecs_to_sleep = 1000u;
-
   static constexpr size_t register_size = 1024;
   static constexpr int register_bw = 16;
 
   RegisterArray register_array_1;
-
-  std::unique_ptr<ActionPrimitive_> primitive_spin;
-
   ActionFn testActionFn_2;
   ActionFnEntry testActionFnEntry_2;
 
   ActionsTestRegisterProtection()
       : ActionsTest(),
         register_array_1("register_test_1", 0, register_size, register_bw),
-        primitive_spin(ActionOpcodesMap::get_instance()->get_primitive(
-            "RegisterSpin")),
         testActionFn_2("test_action_2", 1, 0),
-        testActionFnEntry_2(&testActionFn_2) {
-    configure_one_action(&testActionFn, &register_array_1);
-  }
-
-  virtual void SetUp() {
-    ActionsTest::SetUp();
-  }
-
-  // virtual void TearDown() { }
+        testActionFnEntry_2(&testActionFn_2) { }
 
   void configure_one_action(ActionFn *action_fn,
-                            RegisterArray *register_array) {
-    action_fn->push_back_primitive(primitive_spin.get());
+                            RegisterArray *register_array,
+                            RegisterArrayWait *primitive) {
+    action_fn->push_back_primitive(primitive);
     action_fn->parameter_push_back_register_array(register_array);
-    action_fn->parameter_push_back_const(Data(msecs_to_sleep));
-  }
-
-  std::chrono::milliseconds::rep execute_both_actions() {
-    using clock = std::chrono::system_clock;
-    clock::time_point start = clock::now();
-
-    std::thread t(&ActionFnEntry::operator(), &testActionFnEntry, pkt.get());
-    testActionFnEntry_2(pkt.get());
-    t.join();
-
-    clock::time_point end = clock::now();
-
-    return std::chrono::duration_cast<std::chrono::milliseconds>(end - start)
-        .count();
   }
 };
 
-constexpr unsigned int ActionsTestRegisterProtection::msecs_to_sleep;
-
-// both actions reference the same register so sequential execution
 TEST_F(ActionsTestRegisterProtection, Sequential) {
-  configure_one_action(&testActionFn_2, &register_array_1);
+  RegisterProtectionGate first_gate, second_gate;
+  RegisterArrayWait first(&first_gate), second(&second_gate);
+  RegisterLockProbe probe(register_array_1);
+  configure_one_action(&testActionFn, &register_array_1, &first);
+  configure_one_action(&testActionFn_2, &register_array_1, &second);
+  EXPECT_TRUE(probe.can_acquire());
+  auto pkt_2 = std::unique_ptr<Packet>(new Packet(
+      Packet::make_new(phv_source.get())));
 
-  auto timedelta = execute_both_actions();
-
-  constexpr unsigned int expected_timedelta = msecs_to_sleep * 2;
-
-  ASSERT_LT(expected_timedelta * 0.95, timedelta);
-  ASSERT_GT(expected_timedelta * 1.2, timedelta);
+  RegisterProtectionWorkers workers({&first_gate, &second_gate});
+  workers.start([this] { testActionFnEntry(pkt.get()); });
+  const bool first_entered = first_gate.wait_for_entries(1);
+  EXPECT_TRUE(first_entered) << "First action did not enter its primitive";
+  if (first_entered) {
+    // The primitive has entered; only the action's register lock can prevent
+    // this independent probe from acquiring the array mutex.
+    EXPECT_FALSE(probe.can_acquire()) << "Action did not hold register lock";
+    workers.start([this, &pkt_2] { testActionFnEntry_2(pkt_2.get()); });
+  }
+  first_gate.release();
+  workers.join_first();  // no other action can mask the second lock probe
+  const bool second_entered = second_gate.wait_for_entries(1);
+  EXPECT_TRUE(second_entered) << "Second action did not enter its primitive";
+  if (second_entered) {
+    EXPECT_FALSE(probe.can_acquire()) << "Second action did not hold lock";
+  }
+  second_gate.release();
+  workers.join();
+  EXPECT_FALSE(workers.had_exception());
+  EXPECT_TRUE(probe.can_acquire());
+  EXPECT_EQ(1u, register_array_1.at(0).get_uint());
 }
 
-// the actions referenced different registers so parallel execution
 TEST_F(ActionsTestRegisterProtection, Parallel) {
   RegisterArray register_array_2("register_test_2", 1,
                                  register_size, register_bw);
-  configure_one_action(&testActionFn_2, &register_array_2);
+  RegisterProtectionGate gate;
+  RegisterArrayWait first(&gate), second(&gate);
+  configure_one_action(&testActionFn, &register_array_1, &first);
+  configure_one_action(&testActionFn_2, &register_array_2, &second);
+  auto pkt_2 = std::unique_ptr<Packet>(new Packet(
+      Packet::make_new(phv_source.get())));
 
-  auto timedelta = execute_both_actions();
-
-  constexpr unsigned int expected_timedelta = msecs_to_sleep;
-
-  ASSERT_LT(expected_timedelta * 0.95, timedelta);
-  ASSERT_GT(expected_timedelta * 1.2, timedelta);
+  RegisterProtectionWorkers workers({&gate});
+  workers.start([this] { testActionFnEntry(pkt.get()); });
+  workers.start([this, &pkt_2] { testActionFnEntry_2(pkt_2.get()); });
+  // Both must enter before either leaves. A global lock prevents progress;
+  // the bounded wait diagnoses that regression without stranding workers.
+  EXPECT_TRUE(gate.wait_for_entries(2))
+      << "Independent register arrays did not execute concurrently";
+  gate.release();
+  workers.join();
+  EXPECT_FALSE(workers.had_exception());
+  EXPECT_EQ(1u, register_array_1.at(0).get_uint());
+  EXPECT_EQ(1u, register_array_2.at(0).get_uint());
 }
-
-class SetAndSpin : public ActionPrimitive<Data &, const Data &, const Data &> {
-  void operator ()(Data &dst, const Data &src, const Data &ts) {
-    dst.set(src);
-    std::this_thread::sleep_for(std::chrono::milliseconds(ts.get_uint()));
-  }
-};
-
-REGISTER_PRIMITIVE(SetAndSpin);
 
 TEST_F(ActionsTestRegisterProtection, SequentialAdvanced) {
   RegisterArray register_array_2("register_test_2", 1,
                                  register_size, register_bw);
+  RegisterProtectionGate first_gate, second_gate;
+  RegisterArrayWait first(&first_gate);
+  RegisterSetWait second(&second_gate);
+  RegisterLockProbe source_probe(register_array_1);
+  RegisterLockProbe destination_probe(register_array_2);
+  configure_one_action(&testActionFn, &register_array_1, &first);
 
-  // this test is more tricky
-  // we execute reg_2[reg_1[3] + 1] = 0xab and in parallel we access reg_1. The
-  // actions need to be executed sequentially
-  // we initialize reg_1[3] to 1, so at the end reg_2[2] must be equal to 0xab
-
-  SetAndSpin primitive;
-
-  // the register index is an expression
+  // array_2[array_1[3] + 1] = 0xab must lock both arrays, even though
+  // array_1 is referenced only by the generated-index expression.
   std::unique_ptr<ArithExpression> expr_idx(new ArithExpression());
   expr_idx->push_back_load_const(Data(1));
   expr_idx->push_back_load_register_ref(&register_array_1, 3);
   expr_idx->push_back_op(ExprOpcode::ADD);
   expr_idx->build();
 
-  testActionFn_2.push_back_primitive(&primitive);
+  testActionFn_2.push_back_primitive(&second);
   testActionFn_2.parameter_push_back_register_gen(&register_array_2,
                                                   std::move(expr_idx));
   testActionFn_2.parameter_push_back_const(Data(0xab));
-  testActionFn_2.parameter_push_back_const(Data(msecs_to_sleep));
 
-  register_array_1.at(0).set(0);
   register_array_1.at(3).set(1);
   register_array_2.at(2).set(0);
+  EXPECT_TRUE(source_probe.can_acquire());
+  EXPECT_TRUE(destination_probe.can_acquire());
+  auto pkt_2 = std::unique_ptr<Packet>(new Packet(
+      Packet::make_new(phv_source.get())));
 
-  using clock = std::chrono::system_clock;
-  clock::time_point start = clock::now();
-
-  std::thread t_1(&ActionFnEntry::operator(), &testActionFnEntry, pkt.get());
-  std::thread t_2(&ActionFnEntry::operator(), &testActionFnEntry_2, pkt.get());
-  {
-    // just for the sake of an extra access
-    auto lock = register_array_1.unique_lock();
-    unsigned int v1 = register_array_1.at(0).get_uint();
-    std::this_thread::sleep_for(std::chrono::milliseconds(msecs_to_sleep));
-    unsigned int v2 = register_array_1.at(0).get_uint();
-    ASSERT_EQ(v1, v2);
+  RegisterProtectionWorkers workers({&first_gate, &second_gate});
+  workers.start([this] { testActionFnEntry(pkt.get()); });
+  const bool first_entered = first_gate.wait_for_entries(1);
+  EXPECT_TRUE(first_entered) << "First action did not enter its primitive";
+  if (first_entered) {
+    EXPECT_FALSE(source_probe.can_acquire())
+        << "First action did not hold source register lock";
   }
-  t_1.join();
-  t_2.join();
-
-  clock::time_point end = clock::now();
-
-  auto timedelta = std::chrono::duration_cast<std::chrono::milliseconds>(
-      end - start).count();
-
+  // Explicit register locking and generated-index access must use the same
+  // mutex. The second action may proceed once both holders release it.
+  first_gate.release();
+  {
+    auto lock = register_array_1.unique_lock();
+    workers.start([this, &pkt_2] { testActionFnEntry_2(pkt_2.get()); });
+    EXPECT_EQ(1u, register_array_1.at(3).get_uint());
+  }
+  const bool second_entered = second_gate.wait_for_entries(1);
+  EXPECT_TRUE(second_entered) << "Indexed action did not enter its primitive";
+  if (second_entered) {
+    EXPECT_FALSE(source_probe.can_acquire())
+        << "Indexed action did not hold source register lock";
+    EXPECT_FALSE(destination_probe.can_acquire())
+        << "Indexed action did not hold destination register lock";
+  }
+  second_gate.release();
+  workers.join();
+  EXPECT_FALSE(workers.had_exception());
   ASSERT_EQ(0xabu, register_array_2.at(2).get_uint());
-
-  constexpr unsigned int expected_timedelta = msecs_to_sleep * 3;
-
-  ASSERT_LT(expected_timedelta * 0.95, timedelta);
-  ASSERT_GT(expected_timedelta * 1.2, timedelta);
+  EXPECT_TRUE(source_probe.can_acquire());
+  EXPECT_TRUE(destination_probe.can_acquire());
 }
