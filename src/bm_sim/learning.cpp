@@ -9,6 +9,7 @@
  */
 
 #include <bm/bm_sim/learning.h>
+#include <bm/bm_sim/clock.h>
 #include <bm/bm_sim/logger.h>
 #include <bm/bm_sim/packet.h>
 #include <bm/bm_sim/phv.h>
@@ -117,7 +118,7 @@ class LearnEngine final : public LearnEngineIface {
     std::vector<ByteContainer> constants{};
   };
 
-  using clock = std::chrono::high_resolution_clock;
+  using clock = ClockIface::clock;
   using milliseconds = std::chrono::milliseconds;
 
   using LearnFilter = std::unordered_set<ByteContainer, ByteContainerKeyHash>;
@@ -206,7 +207,7 @@ class LearnEngine final : public LearnEngineIface {
     std::vector<char> buffer_tmp{};
     size_t num_samples_tmp{0};
     mutable std::condition_variable b_can_swap{};
-    mutable std::condition_variable b_can_send{};
+    mutable ClockIface::Condvar b_can_send{};
     std::thread transmit_thread{};
     bool stop_transmit_thread{false};
 
@@ -360,7 +361,7 @@ LearnEngine::LearnList::process_full_buffer(LockType &lock) {
   }
   swap_buffers();
 
-  b_can_send.notify_one();
+  b_can_send.notify_all();
 }
 
 void
@@ -383,9 +384,9 @@ LearnEngine::LearnList::add_sample(const PHV &phv) {
   filter_ptrs.buffer.emplace_back(*filter_it);
 
   if (num_samples == 1 && max_samples > 1) {
-    buffer_started = clock::now();
+    buffer_started = ClockIface::get()->now();
     // wake transmit thread to update cond var wait time
-    b_can_send.notify_one();
+    b_can_send.notify_all();
   } else if (num_samples >= max_samples) {
     process_full_buffer(lock);
   }
@@ -395,18 +396,18 @@ void
 LearnEngine::LearnList::buffer_transmit() {
   size_t num_samples_to_send;
   LockType lock(mutex);
-  clock::time_point now = clock::now();
+  clock::time_point now = ClockIface::get()->now();
   while (!stop_transmit_thread &&
          buffer_tmp.size() == 0 &&
          (!with_timeout ||
           num_samples == 0 ||
           now < (buffer_started + timeout))) {
     if (with_timeout && num_samples > 0) {
-      b_can_send.wait_until(lock, buffer_started + timeout);
+      b_can_send.wait_until(&lock, buffer_started + timeout);
     } else {
-      b_can_send.wait(lock);
+      b_can_send.wait(&lock);
     }
-    now = clock::now();
+    now = ClockIface::get()->now();
   }
 
   if (stop_transmit_thread) return;
