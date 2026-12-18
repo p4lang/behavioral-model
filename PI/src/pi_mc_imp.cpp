@@ -9,6 +9,7 @@
  */
 
 #include <bm/bm_sim/_assert.h>
+#include <bm/bm_sim/logger.h>
 #include <bm/bm_sim/simple_pre.h>
 #include <bm/bm_sim/simple_pre_lag.h>
 #include <bm/bm_sim/switch.h>
@@ -57,9 +58,21 @@ bool type_can_fit_value(const V value) {
            (topT < topV && value > static_cast<V>(topT)));
 }
 
-// TODO(antonin): Unfortunately ports outside of the supported range
-// (PORT_MAP_SIZE) will simply be silently ignored when building the PortMap
-// object.
+// The PortMap only has room for ports below PORT_MAP_SIZE; callers reject
+// other ports with ports_fit_in_map() before calling convert_map().
+bool ports_fit_in_map(const pi_mc_port_t *eg_ports, size_t eg_ports_count) {
+  for (size_t i = 0; i < eg_ports_count; i++) {
+    if (eg_ports[i] < 0 ||
+        static_cast<size_t>(eg_ports[i]) >= McSimplePre::PORT_MAP_SIZE) {
+      bm::Logger::get()->error(
+          "[PI] Multicast port {} is out of range, ports must be less than {}",
+          eg_ports[i], McSimplePre::PORT_MAP_SIZE);
+      return false;
+    }
+  }
+  return true;
+}
+
 McSimplePre::PortMap convert_map(const pi_mc_port_t *eg_ports,
                                  size_t eg_ports_count) {
   std::string output;
@@ -131,6 +144,9 @@ pi_status_t _pi_mc_node_create(pi_mc_session_handle_t session_handle,
   auto pre = get_pre();
   if (pre == nullptr) return PI_STATUS_TARGET_ERROR;
 
+  if (!ports_fit_in_map(eg_ports, eg_ports_count))
+    return PI_STATUS_TARGET_ERROR;
+
   McSimplePre::l1_hdl_t node_h;
   auto rc = pre->mc_node_create(
       rid, convert_map(eg_ports, eg_ports_count), &node_h);
@@ -153,6 +169,9 @@ pi_status_t _pi_mc_node_modify(pi_mc_session_handle_t session_handle,
   _BM_UNUSED(dev_id);
   auto pre = get_pre();
   if (pre == nullptr) return PI_STATUS_TARGET_ERROR;
+
+  if (!ports_fit_in_map(eg_ports, eg_ports_count))
+    return PI_STATUS_TARGET_ERROR;
 
   auto rc = pre->mc_node_update(
       node_handle, convert_map(eg_ports, eg_ports_count));
