@@ -228,10 +228,21 @@ if(ENABLE_MODULES)
   endif()
 endif()
 
-# Identify python installation directory
+# Identify python installation directory. By default this is the site-packages
+# directory of the Python interpreter, which is the virtual environment's when
+# one is active. When CMAKE_INSTALL_PREFIX is set and no virtual environment is
+# active, install the Python packages under that prefix instead, like the
+# autotools build does, so that the install does not need to write to the
+# system's site-packages.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 if(NOT DEFINED CMAKE_INSTALL_PYTHON_SET_DIR)
-    set(CMAKE_INSTALL_PYTHON_SET_DIR "${Python3_SITELIB}" CACHE PATH
+    if(DEFINED ENV{VIRTUAL_ENV} OR DEFINED ENV{CONDA_PREFIX}
+       OR CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+        set(_python_set_dir "${Python3_SITELIB}")
+    else()
+        set(_python_set_dir "${CMAKE_INSTALL_PREFIX}/lib/python${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}/site-packages")
+    endif()
+    set(CMAKE_INSTALL_PYTHON_SET_DIR "${_python_set_dir}" CACHE PATH
         "Directory where Python packages should be installed")
 endif()
 
