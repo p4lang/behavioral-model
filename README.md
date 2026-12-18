@@ -240,6 +240,11 @@ sudo dpkg -i /path/to/package.deb
 
     # Disable P4_16 stacks
     cmake -DENABLE_WP4_16_STACKS=OFF ..
+
+    # Install the Python packages to a specific directory. By default they go
+    # to the active virtual environment, or under CMAKE_INSTALL_PREFIX when it
+    # is set, or else to the Python interpreter's site-packages.
+    cmake -DCMAKE_INSTALL_PYTHON_SET_DIR=/path/to/site-packages ..
     ```
 
     ##### Building with Ninja
