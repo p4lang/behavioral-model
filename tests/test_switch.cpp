@@ -9,6 +9,7 @@
  */
 
 #include <bm/bm_runtime/bm_runtime.h>
+#include <bm/bm_sim/options_parse.h>
 #include <bm/bm_sim/switch.h>
 #include <gtest/gtest.h>
 
@@ -52,6 +53,11 @@ class SwitchTest : public Switch {
   // needed because the method is protected
   int deserialize(std::istream *in) {
     return Switch::deserialize(in);
+  }
+
+  // needed because the method is protected
+  int validate_config(const OptionsParser &parser) {
+    return Switch::validate_config(parser);
   }
 };
 
@@ -202,6 +208,78 @@ TEST(Switch, SerializeState2) {
   sw.deserialize(&s1);
   sw.serialize(&s2);
   ASSERT_EQ(s1.str(), s2.str());
+}
+
+TEST(Switch, ValidateConfigOnly) {
+  fs::path config_path = fs::path(TESTDATADIR) / fs::path("serialize.json");
+  std::string config_str = config_path.string();
+  char prog[] = "test_switch";
+  char validate_flag[] = "--validate-config";
+  char restore_flag[] = "--restore-state";
+
+  // the config on its own is valid, and the flag actually reaches the parser
+  {
+    SwitchTest sw;
+    sw.init_objects(config_str, 0, nullptr);
+    OptionsParser parser;
+    char *argv[] = {prog, validate_flag, config_str.data(), nullptr};
+    parser.parse(3, argv, nullptr);
+    ASSERT_TRUE(parser.validate_config_only);
+    ::testing::internal::CaptureStdout();
+    EXPECT_EQ(0, sw.validate_config(parser));
+    std::string output = ::testing::internal::GetCapturedStdout();
+    EXPECT_NE(std::string::npos,
+              output.find("configuration is valid (config md5: "));
+  }
+
+  // a dump taken under this same config validates too
+  SwitchTest helper;
+  helper.init_objects(config_str, 0, nullptr);
+  std::stringstream matching_dump;
+  helper.serialize(&matching_dump);
+  fs::path dump_path =
+      fs::temp_directory_path() / fs::path("bmv2_validate_match.dump");
+  {
+    std::ofstream out(dump_path.string(), std::ios::binary);
+    out << matching_dump.str();
+  }
+  std::string dump_str = dump_path.string();
+  {
+    SwitchTest sw;
+    sw.init_objects(config_str, 0, nullptr);
+    OptionsParser parser;
+    char *argv[] = {prog, validate_flag, restore_flag, dump_str.data(),
+                    config_str.data(), nullptr};
+    parser.parse(5, argv, nullptr);
+    ::testing::internal::CaptureStdout();
+    EXPECT_EQ(0, sw.validate_config(parser));
+    std::string output = ::testing::internal::GetCapturedStdout();
+    EXPECT_NE(std::string::npos, output.find("configuration is valid"));
+  }
+
+  // a dump taken under a different config is rejected
+  SwitchTest other;
+  fs::path other_config =
+      fs::path(TESTDATADIR) / fs::path("empty_config.json");
+  other.init_objects(other_config.string(), 0, nullptr);
+  std::stringstream foreign_dump;
+  other.serialize(&foreign_dump);
+  fs::path foreign_path =
+      fs::temp_directory_path() / fs::path("bmv2_validate_foreign.dump");
+  {
+    std::ofstream out(foreign_path.string(), std::ios::binary);
+    out << foreign_dump.str();
+  }
+  std::string foreign_str = foreign_path.string();
+  {
+    SwitchTest sw;
+    sw.init_objects(config_str, 0, nullptr);
+    OptionsParser parser;
+    char *argv[] = {prog, validate_flag, restore_flag, foreign_str.data(),
+                    config_str.data(), nullptr};
+    parser.parse(5, argv, nullptr);
+    EXPECT_EQ(1, sw.validate_config(parser));
+  }
 }
 
 // TODO(antonin): unify the code for these three test cases?
