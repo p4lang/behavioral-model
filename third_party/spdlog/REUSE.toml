@@ -1,0 +1,11 @@
+version = 1
+
+[[annotations]]
+path = ["LICENSE", "bm/spdlog/**"]
+SPDX-FileCopyrightText = "2016-present Gabi Melman and spdlog contributors"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "bm/spdlog/fmt/bundled/**"
+SPDX-FileCopyrightText = "2012-present Victor Zverovich and {fmt} contributors"
+SPDX-License-Identifier = "MIT"
