@@ -86,7 +86,7 @@ const ControlFlowNode *
 MatchTableAbstract::apply_action(Packet *pkt) {
   entry_handle_t handle;
   bool hit;
-  const ControlFlowNode *next_node;
+  const ControlFlowNode *next_node = nullptr;
 
   auto lock = lock_read();
   auto lock_impl = lock_impl_read();
@@ -704,6 +704,11 @@ MatchTableIndirect::lookup(const Packet &pkt,
   if (index.is_grp() && action_profile->group_is_empty(index.get_grp())) {
     BMLOG_ERROR_PKT(
         pkt, "Lookup in table '{}' yielded empty group", get_name());
+    // No action runs. On a hit, take the hit branch if the table has one; in
+    // all other cases, take next_node_miss: the miss branch if the table has
+    // one, otherwise the node that follows the table when no action runs
+    // ("base_default_next" in the JSON).
+    *next_node = (*hit && has_next_node_hit) ? next_node_hit : next_node_miss;
     return empty_action;
   }
 
