@@ -177,6 +177,16 @@ class SwitchWContexts : public DevMgr, public RuntimeInterface {
   //! for more information.
   void force_arith_header(const std::string &header_name);
 
+  //! Set the values that direct meters write to their result field. By default,
+  //! the result field receives the color as defined by bm::Meter: GREEN is 0,
+  //! YELLOW is 1 and RED is 2, as in v1model. If the architecture of your
+  //! target numbers the colors differently, provide a map \p color_map such
+  //! that `color_map[c]` is the value to write for color `c`. Like
+  //! force_arith_header(), this method needs to be called before the switch is
+  //! initialized, e.g. in the constructor of your target. The map is used for
+  //! all the contexts, and for every configuration loaded afterwards.
+  void set_direct_meter_color_map(const std::vector<Meter::color_t> &color_map);
+
   //! Use a custom GroupSelectionIface implementation for dataplane member
   //! selection for action profile with name \p action_profile_name. Returns
   //! false in case of failure (if the action profile name is not valid).

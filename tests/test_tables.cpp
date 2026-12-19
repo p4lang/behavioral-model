@@ -798,6 +798,53 @@ TYPED_TEST(TableSizeTwo, Meters) {
   ASSERT_EQ(MatchErrorCode::INVALID_HANDLE, rc);
 }
 
+// The value that a direct meter writes to its target field for each color, with
+// and without a color map.
+TYPED_TEST(TableSizeTwo, MeterColorMap) {
+  const std::string key_ = "\x0a\xba";
+  entry_handle_t handle;
+
+  MeterArray meters("meter_test", 0, Meter::MeterType::PACKETS, 2,
+                    this->t_size);
+  this->table->set_direct_meters(&meters, this->testHeader2, 0);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, this->add_entry(key_, &handle));
+
+  Packet pkt = this->get_pkt(64);
+  Field &f = pkt.get_phv()->get_field(this->testHeader1, 0);
+  Field &f_c = pkt.get_phv()->get_field(this->testHeader2, 0);
+
+  // one packet of each color: a committed burst of 1 packet and a peak burst of
+  // 2 packets, with less than one new token per hour
+  const std::vector<Meter::rate_config_t> rates = {
+    Meter::rate_config_t::make(1e-10, 1), Meter::rate_config_t::make(1e-10, 2)};
+  auto green_yellow_red = [&]() {
+    EXPECT_EQ(MatchErrorCode::SUCCESS,
+              this->table->set_meter_rates(handle, rates));
+    f.set("0xaba");
+    std::vector<int> output;
+    for (int i = 0; i < 3; i++) {
+      this->table->apply_action(&pkt);
+      output.push_back(f_c.get_int());
+    }
+    return output;
+  };
+
+  EXPECT_EQ(std::vector<int>({0, 1, 2}), green_yellow_red());
+
+  this->table->set_direct_meter_color_map({1, 2, 0});
+  EXPECT_EQ(std::vector<int>({1, 2, 0}), green_yellow_red());
+
+  // a color which is not in the map is written as it is
+  this->table->set_direct_meter_color_map({1});
+  EXPECT_EQ(std::vector<int>({1, 1, 2}), green_yellow_red());
+
+  // no meter is executed on a miss, so the field does not change
+  f.set("0xab9");
+  f_c.set(99);
+  this->table->apply_action(&pkt);
+  EXPECT_EQ(99, f_c.get_int());
+}
+
 TYPED_TEST(TableSizeTwo, Valid) {
   std::string key_ = "\x0a\xba";
   bool valid = true;
