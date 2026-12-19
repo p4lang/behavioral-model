@@ -160,7 +160,7 @@ log_msg::operator ()(const std::string &format,
       std::string context = (call_source_info != nullptr) ?
           call_source_info->to_string() : "[no source available]";
       bm::Logger::get()->error(
-          "No matching \"}\" in call to log_msg(): {}.", context);
+          "No matching \"}}\" in call to log_msg(): {}.", context);
       std::exit(1);
     } else {
       if (counter < data_vector.size()) {

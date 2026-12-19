@@ -15,6 +15,7 @@
 #include <bm/bm_sim/event_logger.h>
 #include <bm/bm_sim/lookup_structures.h>
 #include <bm/bm_sim/P4Objects.h>
+#include <bm/spdlog/fmt/ostr.h>
 
 #include <string>
 #include <vector>
@@ -124,7 +125,7 @@ MatchTableAbstract::apply_action(Packet *pkt) {
       Debugger::PacketId::make(pkt->get_packet_id(), pkt->get_copy_id()),
       Debugger::FIELD_ACTION, action_entry.action_fn.get_action_id());
 
-  BMLOG_DEBUG_PKT(*pkt, "Action entry is {}", action_entry);
+  BMLOG_DEBUG_PKT(*pkt, "Action entry is {}", fmt::streamed(action_entry));
 
   action_entry.action_fn(pkt);
 
@@ -152,7 +153,7 @@ MatchTableAbstract::set_default_default_entry(const ActionFn *action_fn,
   set_default_default_entry_();
 
   BMLOG_DEBUG("Set default default entry for table '{}': {}",
-              get_name(), default_default_entry);
+              get_name(), fmt::streamed(default_default_entry));
 }
 
 void
@@ -483,7 +484,7 @@ MatchTable::set_default_action(const ActionFn *action_fn,
   }
 
   BMLOG_DEBUG("Set default entry for table '{}': {}",
-              get_name(), default_entry);
+              get_name(), fmt::streamed(default_entry));
 
   return MatchErrorCode::SUCCESS;
 }
@@ -496,7 +497,7 @@ MatchTable::reset_default_entry() {
   }
 
   BMLOG_DEBUG("Reset default entry for table '{}' to: {}",
-              get_name(), default_default_entry);
+              get_name(), fmt::streamed(default_default_entry));
 
   return MatchErrorCode::SUCCESS;
 }
@@ -853,7 +854,7 @@ MatchTableIndirect::reset_default_entry() {
   }
 
   BMLOG_DEBUG("Reset default entry for table '{}' to: {}",
-              get_name(), default_default_entry);
+              get_name(), fmt::streamed(default_default_entry));
 
   return MatchErrorCode::SUCCESS;
 }
