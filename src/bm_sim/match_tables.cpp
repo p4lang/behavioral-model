@@ -105,7 +105,9 @@ MatchTableAbstract::apply_action(Packet *pkt) {
     Field &target_f = pkt->get_phv()->get_field(
         meter_target_header, meter_target_offset);
     Meter &meter = match_unit_->get_meter(handle);
-    target_f.set(meter.execute(*pkt));
+    const Meter::color_t color = meter.execute(*pkt);
+    target_f.set(
+        color < meter_color_map.size() ? meter_color_map[color] : color);
   }
 
   // we're holding the lock for this...
@@ -217,6 +219,13 @@ MatchTableAbstract::set_direct_meters(MeterArray *meter_array,
   meter_target_header = target_header;
   meter_target_offset = target_offset;
   with_meters = true;
+}
+
+void
+MatchTableAbstract::set_direct_meter_color_map(
+    const std::vector<Meter::color_t> &color_map) {
+  auto lock = lock_write();
+  meter_color_map = color_map;
 }
 
 MatchErrorCode
