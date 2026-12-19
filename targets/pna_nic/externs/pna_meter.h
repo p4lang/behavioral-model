@@ -41,6 +41,8 @@ class PNA_Meter : public bm::ExternType {
 
   Meter::MeterErrorCode set_rates(const std::vector<Meter::rate_config_t> &configs);
 
+  void reset_state() override;
+
   size_t size() const { return _meter->size(); };
 
  private:
