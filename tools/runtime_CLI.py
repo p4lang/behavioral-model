@@ -1240,9 +1240,9 @@ class RuntimeAPI(cmd.Cmd):
             raise UIn_Error("Bad format for entry handle")
 
         action_params = args[3:]
-        if args[3] == "=>":
+        if action_params and action_params[0] == "=>":
             # be more tolerant
-            action_params = args[4:]
+            action_params = action_params[1:]
         runtime_data = self.parse_runtime_data(action, action_params)
 
         print("Modifying entry", entry_handle, "for", MatchType.to_str(
@@ -1378,9 +1378,9 @@ class RuntimeAPI(cmd.Cmd):
             raise UIn_Error("Bad format for member handle")
 
         action_params = args[3:]
-        if args[3] == "=>":
+        if action_params and action_params[0] == "=>":
             # be more tolerant
-            action_params = args[4:]
+            action_params = action_params[1:]
         runtime_data = self.parse_runtime_data(action, action_params)
 
         mbr_handle = self.client.bm_mt_act_prof_modify_member(

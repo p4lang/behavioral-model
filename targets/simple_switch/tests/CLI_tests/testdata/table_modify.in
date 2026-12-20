@@ -1,0 +1,13 @@
+table_add forward set_dmac 10.0.0.1 => 00:00:00:00:00:01
+table_modify forward _drop 0
+table_dump_entry forward 0
+table_modify forward set_dmac 0 00:00:00:00:00:02
+table_dump_entry forward 0
+table_modify forward set_dmac 0 => 00:00:00:00:00:03
+table_dump_entry forward 0
+table_modify forward set_dmac 0
+act_prof_create_member ecmp_action_profile set_nhop 10.0.0.1 1
+act_prof_modify_member ecmp_action_profile _drop 0
+act_prof_dump_member ecmp_action_profile 0
+act_prof_modify_member ecmp_action_profile set_nhop 0 => 10.0.0.2 2
+act_prof_dump_member ecmp_action_profile 0
