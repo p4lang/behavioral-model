@@ -237,6 +237,49 @@ TEST(Switch, ForceArithHeader) {
   ASSERT_TRUE(pkt.get_phv()->get_field("hdr.f3").get_arith_flag());
 }
 
+// The color map is used for the first configuration and for the next ones.
+TEST(Switch, DirectMeterColorMap) {
+  fs::path config_path = fs::path(TESTDATADIR) / fs::path("serialize.json");
+  std::stringstream config_buffer;
+  config_buffer << std::ifstream(config_path.string()).rdbuf();
+
+  // returns the color written by the direct meter of the table ipv4_lpm, which
+  // is GREEN because the meter has no rates
+  auto get_color = [](SwitchTest *sw) {
+    entry_handle_t handle;
+    EXPECT_EQ(MatchErrorCode::SUCCESS,
+              sw->mt_add_entry(0, "ipv4_lpm",
+                               {MatchKeyParam(MatchKeyParam::Type::LPM,
+                                              std::string(4, '\x0a'), 32)},
+                               "_drop", ActionData(), &handle));
+    Packet pkt = sw->new_packet(0, 0, 0, 128, PacketBuffer(256));
+    PHV *phv = pkt.get_phv();
+    phv->get_header("ipv4").mark_valid();
+    phv->get_field("ipv4.ttl").set(64);
+    phv->get_field("ipv4.dstAddr").set("0x0a0a0a0a");
+    phv->get_field("routing_metadata.meter1").set(99);
+    sw->get_pipeline("ingress")->apply(&pkt);
+    return phv->get_field("routing_metadata.meter1").get_int();
+  };
+
+  SwitchTest sw_default;
+  sw_default.force_arith_field("routing_metadata", "meter1");  // for get_int()
+  ASSERT_EQ(0, sw_default.init_objects(config_path.string(), 0, nullptr));
+  EXPECT_EQ(0, get_color(&sw_default));
+
+  SwitchTest sw;
+  sw.enable_config_swap();
+  sw.force_arith_field("routing_metadata", "meter1");
+  sw.set_direct_meter_color_map({1, 2, 0});
+  ASSERT_EQ(0, sw.init_objects(config_path.string(), 0, nullptr));
+  EXPECT_EQ(1, get_color(&sw));
+
+  ASSERT_EQ(RuntimeInterface::ErrorCode::SUCCESS,
+            sw.load_new_config(config_buffer.str()));
+  ASSERT_EQ(RuntimeInterface::ErrorCode::SUCCESS, sw.swap_configs());
+  EXPECT_EQ(1, get_color(&sw));
+}
+
 // that's the best place I could find for this test...
 TEST(Switch, ExternSafeAccess) {
   fs::path config_path = fs::path(TESTDATADIR) / fs::path("one_extern.json");

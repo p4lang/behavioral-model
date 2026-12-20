@@ -62,6 +62,12 @@ PnaNic::PnaNic(bool enable_swap)
   force_arith_header("pna_main_input_metadata");
   force_arith_header("pna_main_output_metadata");
 
+  // bm::Meter numbers the colors GREEN = 0, YELLOW = 1, RED = 2, but p4c
+  // numbers PNA_MeterColor_t in its declaration order: RED = 0, GREEN = 1,
+  // YELLOW = 2. The Meter extern converts the color itself, but the color of a
+  // direct meter is written by the table.
+  set_direct_meter_color_map({1, 2, 0});
+
   import_primitives();
   import_counters();
   import_meters();
