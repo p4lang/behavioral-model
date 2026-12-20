@@ -12,33 +12,28 @@ changelog:
     - title: Breaking Changes
       labels:
         - breaking-change
-    - title: Bug Fixes
+    - title: P4 Specification Implementation
       labels:
-        - bug
-    - title: Enhancements
-      labels:
-        - enhancement
+        - p4-spec
     - title: Core Simulator Changes
       labels:
         - core
     - title: Target Changes
       labels:
-        - simple_switch
-        - psa_switch
-        - pna_nic
+        - bmv2
+        - bmv2-psa
+        - bmv2-pna
     - title: gRPC / Control Plane
       labels:
         - grpc
         - control-plane
-    - title: Build System
-      labels:
-        - cmake
-        - autoconf
+        - runtime-cli
     - title: Dependencies
       labels:
         - dependencies
-    - title: CI/Infrastructure
+    - title: Infrastructure
       labels:
+        - infrastructure
         - github_actions
     - title: Documentation
       labels:
