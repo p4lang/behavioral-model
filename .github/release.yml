@@ -28,13 +28,13 @@ changelog:
         - grpc
         - control-plane
         - runtime-cli
-    - title: Dependencies
-      labels:
-        - dependencies
     - title: Infrastructure
       labels:
         - infrastructure
         - github_actions
+    - title: Dependencies
+      labels:
+        - dependencies
     - title: Documentation
       labels:
         - documentation
