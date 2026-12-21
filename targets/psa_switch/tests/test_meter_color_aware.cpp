@@ -52,21 +52,34 @@ class PSA_MeterColorAwareTest : public ::testing::Test {
 
   Field &color() { return packet->get_phv()->get_field(0, 0); }
 
-  // meta.color = meter.execute(index, pre_color)
-  unsigned int execute(size_t index, unsigned int pre_color) {
-    auto primitive = ActionOpcodesMap::get_instance()->get_primitive(
-        "_Meter_execute_color_aware");
+  // Calls the extern method primitive with args and meta.color as the result,
+  // and returns meta.color.
+  unsigned int call(const std::string &method, const std::vector<Data> &args) {
+    auto primitive = ActionOpcodesMap::get_instance()->get_primitive(method);
     EXPECT_NE(nullptr, primitive);
     if (!primitive) return 0xff;
     ActionFn fn("execute", 0, 0);
     fn.push_back_primitive(primitive.get());
     fn.parameter_push_back_extern_instance(&meter);
-    fn.parameter_push_back_const(Data(index));
-    fn.parameter_push_back_const(Data(pre_color));
+    for (const auto &arg : args) fn.parameter_push_back_const(arg);
     fn.parameter_push_back_field(0, 0);
     ActionFnEntry entry(&fn);
     entry(packet.get());
     return color().get<unsigned int>();
+  }
+
+  // meta.color = meter.execute(index, pre_color)
+  unsigned int execute(const Data &index, unsigned int pre_color) {
+    return call("_Meter_execute_color_aware", {index, Data(pre_color)});
+  }
+
+  unsigned int execute(size_t index, unsigned int pre_color) {
+    return execute(Data(index), pre_color);
+  }
+
+  // meta.color = meter.execute(index), the color-blind execute
+  unsigned int execute(const Data &index) {
+    return call("_Meter_execute", {index});
   }
 
   // rates as {committed, peak}, in packets per microsecond
@@ -81,11 +94,12 @@ class PSA_MeterColorAwareTest : public ::testing::Test {
 
 }  // namespace
 
-// A meter that is not configured does not change the color of the packet.
+// A meter that is not configured returns GREEN, whatever the pre-color: "The
+// value returned by an uninitialized meter shall be GREEN." (PSA)
 TEST_F(PSA_MeterColorAwareTest, Unconfigured) {
   EXPECT_EQ(GREEN, execute(0, GREEN));
-  EXPECT_EQ(YELLOW, execute(0, YELLOW));
-  EXPECT_EQ(RED, execute(0, RED));
+  EXPECT_EQ(GREEN, execute(0, YELLOW));
+  EXPECT_EQ(GREEN, execute(0, RED));
 }
 
 // A meter with tokens to spare keeps the pre-color.
@@ -129,4 +143,19 @@ TEST_F(PSA_MeterColorAwareTest, OutOfBoundsIndex) {
   color().set(0xab);
   execute(10, GREEN);
   EXPECT_EQ(0xabu, color().get<unsigned int>());
+}
+
+// An index too wide for size_t is out of bounds, even when its low bits are a
+// valid index, and changes no meter.
+TEST_F(PSA_MeterColorAwareTest, WideIndex) {
+  // one token in each bucket and (almost) no refill
+  set_rates(0, 1e-9, 1);
+  set_rates(1, 1e-9, 1);
+  color().set(0xab);
+  execute(Data("0x10000000000000000"), GREEN);  // low bits: 0
+  execute(Data("0x10000000000000001"));         // low bits: 1
+  EXPECT_EQ(0xabu, color().get<unsigned int>());
+  // the next valid packets still get the tokens
+  EXPECT_EQ(GREEN, execute(0, GREEN));
+  EXPECT_EQ(GREEN, execute(Data(1)));
 }

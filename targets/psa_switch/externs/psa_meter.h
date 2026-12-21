@@ -46,6 +46,8 @@ class PSA_Meter : public bm::ExternType {
   size_t size() const { return _meter->size(); };
 
  private:
+  void log_out_of_bounds(const Data &index);
+
   Data n_meters;
   std::string type;
   Data is_direct;

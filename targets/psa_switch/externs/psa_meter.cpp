@@ -10,7 +10,6 @@
 #include "psa_meter.h"
 #include <bm/bm_sim/logger.h>
 #include <bm/bm_sim/packet.h>
-#include <algorithm>
 #include <iostream>
 
 namespace bm {
@@ -50,6 +49,12 @@ Meter::color_t psa_to_bmv2_color(Meter::color_t color) {
   return 0;
 }
 
+// Checks the whole index before get<size_t>(), which keeps only the low bits
+// of a wider index.
+bool index_in_range(const Data &index, size_t size) {
+  return index.sign() >= 0 && index < Data(size);
+}
+
 }  // namespace
 
 void PSA_Meter::init() {
@@ -65,41 +70,38 @@ void PSA_Meter::init() {
 }
 
 void PSA_Meter::execute(const Data &index, Data &value) {
-  auto idx = index.get<size_t>();
-  if (idx >= size()) {
-    BMLOG_ERROR_PKT(get_packet(),
-                    "Attempted to execute meter '{}' with size {}"
-                    " at out-of-bounds index {}."
-                    "  No meters were updated, and neither was"
-                    " the value field.",
-                    get_name(), size(), idx);
+  if (!index_in_range(index, size())) {
+    log_out_of_bounds(index);
     return;
   }
 
+  auto idx = index.get<size_t>();
   auto color_out = _meter->execute_meter(get_packet(), idx, 0u);
   value.set(bmv2_to_psa_color(color_out));
 }
 
 void PSA_Meter::execute_color_aware(const Data &index, const Data &color,
                                     Data &value) {
-  auto idx = index.get<size_t>();
-  if (idx >= size()) {
-    BMLOG_ERROR_PKT(get_packet(),
-                    "Attempted to execute meter '{}' with size {}"
-                    " at out-of-bounds index {}."
-                    "  No meters were updated, and neither was"
-                    " the value field.",
-                    get_name(), size(), idx);
+  if (!index_in_range(index, size())) {
+    log_out_of_bounds(index);
     return;
   }
 
+  auto idx = index.get<size_t>();
   auto pre_color = psa_to_bmv2_color(color.get<Meter::color_t>());
-  // execute_meter() returns the busier of the pre-color and the color it
-  // computes, but a meter without rates returns GREEN whatever the pre-color;
-  // such a meter must not change the color of the packet.
-  auto color_out = std::max(
-      _meter->execute_meter(get_packet(), idx, pre_color), pre_color);
+  // A meter without rates returns GREEN, as PSA requires for an uninitialized
+  // meter; a configured meter takes the pre-color into account.
+  auto color_out = _meter->execute_meter(get_packet(), idx, pre_color);
   value.set(bmv2_to_psa_color(color_out));
+}
+
+void PSA_Meter::log_out_of_bounds(const Data &index) {
+  BMLOG_ERROR_PKT(get_packet(),
+                  "Attempted to execute meter '{}' with size {}"
+                  " at out-of-bounds index {}."
+                  "  No meters were updated, and neither was"
+                  " the value field.",
+                  get_name(), size(), index.get_string_repr());
 }
 
 Meter &PSA_Meter::get_meter(size_t idx) { return _meter->get_meter(idx); }
