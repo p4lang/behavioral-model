@@ -3,15 +3,18 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <bm/bm_sim/logger.h>
+#include <bm/bm_sim/options_parse.h>
 #include <gtest/gtest.h>
 #include <unistd.h>
 
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <iterator>
 #include <regex>
 #include <sstream>
 #include <string>
+#include <vector>
 
 using bm::Logger;
 
@@ -122,4 +125,22 @@ TEST_F(LoggerFileTest, Rotation) {
   EXPECT_NE(std::string::npos, read_file(dir / "log.1.txt").find("msg 2"));
   EXPECT_NE(std::string::npos, read_file(dir / "log.2.txt").find("msg 1"));
   EXPECT_FALSE(fs::exists(dir / "log.3.txt"));
+}
+
+// spdlog limits the number of rotated files, so the options parser checks
+// --log-file-max-files
+TEST(LoggerDeathTest, MaxFilesOption) {
+  auto parse = [](const std::string &max_files) {
+    std::vector<std::string> args = {"bmv2", "--no-p4", "--log-file", "log",
+                                     "--log-file-max-files", max_files};
+    std::vector<char *> argv;
+    for (auto &arg : args) argv.push_back(arg.data());
+    bm::OptionsParser parser;
+    parser.parse(static_cast<int>(argv.size()), argv.data(), nullptr,
+                 std::cerr);
+    return parser.log_max_files;
+  };
+  EXPECT_EQ(200000u, parse("200000"));
+  EXPECT_EXIT(parse("200001"), ::testing::ExitedWithCode(1),
+              "--log-file-max-files must be at most 200000");
 }
