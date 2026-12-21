@@ -2,7 +2,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-EXTRA_DIST = LICENSE README.md bm/spdlog/fmt/bundled/fmt.license.rst
+EXTRA_DIST = README.md
+
+# Install the license notices with the headers. Upstream spdlog also installs
+# the one of fmt with the bundled fmt headers.
+spdloglicensedir = $(includedir)/bm/spdlog
+dist_spdloglicense_DATA = LICENSE
+fmtlicensedir = $(includedir)/bm/spdlog/fmt/bundled
+dist_fmtlicense_DATA = bm/spdlog/fmt/bundled/fmt.license.rst
 
 nobase_include_HEADERS =\
 bm/spdlog/async.h \

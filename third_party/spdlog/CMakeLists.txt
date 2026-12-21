@@ -19,3 +19,12 @@ install(DIRECTORY bm/spdlog
   DESTINATION include/bm
   FILES_MATCHING PATTERN "*.h"
 )
+
+# Install the license notices with the headers. Upstream spdlog also installs
+# the one of fmt with the bundled fmt headers.
+install(FILES LICENSE
+  DESTINATION include/bm/spdlog
+)
+install(FILES bm/spdlog/fmt/bundled/fmt.license.rst
+  DESTINATION include/bm/spdlog/fmt/bundled
+)

@@ -8,4 +8,4 @@ SPDX-License-Identifier = "MIT"
 [[annotations]]
 path = "bm/spdlog/fmt/bundled/**"
 SPDX-FileCopyrightText = "2012-present Victor Zverovich and {fmt} contributors"
-SPDX-License-Identifier = "MIT"
+SPDX-License-Identifier = "MIT WITH fmt-exception"
