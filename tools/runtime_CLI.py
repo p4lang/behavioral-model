@@ -1889,8 +1889,8 @@ class RuntimeAPI(cmd.Cmd):
         if "lags" in mc_json:
             for lag in mc_json["lags"]:
                 print("lag({})".format(lag["id"]), end=' ')
-                print("-> ports=[{}]".format(", ".join([str(p)
-                                                        for p in ports])))
+                print("-> ports=[{}]".format(
+                    ", ".join([str(p) for p in lag["ports"]])))
         else:
             print("None for this PRE type")
         print("==========")
