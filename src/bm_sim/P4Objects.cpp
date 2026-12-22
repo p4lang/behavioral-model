@@ -18,6 +18,7 @@
 #include <exception>
 #include <iostream>
 #include <istream>
+#include <limits>
 #include <ostream>
 #include <set>
 #include <string>
@@ -35,7 +36,7 @@ using std::string;
 namespace {
 
 constexpr int required_major_version = 2;
-constexpr int max_minor_version = 24;
+constexpr int max_minor_version = 25;
 // not needed for now
 // constexpr int min_minor_version = 0;
 
@@ -890,9 +891,14 @@ P4Objects::init_parse_vsets(const Json::Value &cfg_root) {
     dup_id_checker.add(parse_vset_id);
     const size_t parse_vset_cbitwidth =
         cfg_parse_vset["compressed_bitwidth"].asUInt();
+    // no limit if the compiler did not provide one
+    const size_t parse_vset_max_size = cfg_parse_vset.isMember("max_size") ?
+        cfg_parse_vset["max_size"].asUInt64() :
+        std::numeric_limits<size_t>::max();
 
     std::unique_ptr<ParseVSet> vset(
-        new ParseVSet(parse_vset_name, parse_vset_id, parse_vset_cbitwidth));
+        new ParseVSet(parse_vset_name, parse_vset_id, parse_vset_cbitwidth,
+                      parse_vset_max_size));
     add_parse_vset(parse_vset_name, std::move(vset));
   }
 }

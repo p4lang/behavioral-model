@@ -317,6 +317,13 @@ TEST(P4Objects, ParseVset) {
   ASSERT_NE(nullptr, parse_vset_2);
   ASSERT_EQ("pv1", parse_vset_1->get_name());
   ASSERT_EQ(16, parse_vset_1->get_compressed_bitwidth());
+
+  // max_size is 1 for pv1 and missing for pv2
+  ByteContainer v1("0x0001"), v2("0x0002");
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, parse_vset_1->add(v1));
+  ASSERT_EQ(ParseVSet::ErrorCode::PARSE_VSET_FULL, parse_vset_1->add(v2));
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, parse_vset_2->add(v1));
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, parse_vset_2->add(v2));
 }
 
 extern bool WITH_VALGRIND;  // defined in main.cpp

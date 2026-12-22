@@ -661,8 +661,7 @@ Context::parse_vset_add(const std::string &parse_vset_name,
   std::shared_lock<std::shared_mutex> lock(request_mutex);
   ParseVSet *parse_vset = p4objects_rt->get_parse_vset_rt(parse_vset_name);
   if (!parse_vset) return ParseVSet::ErrorCode::INVALID_PARSE_VSET_NAME;
-  parse_vset->add(value);
-  return ParseVSet::ErrorCode::SUCCESS;
+  return parse_vset->add(value);
 }
 
 ParseVSet::ErrorCode

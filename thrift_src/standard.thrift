@@ -165,7 +165,8 @@ typedef binary BmParseVSetValue
 
 enum ParseVSetOperationErrorCode {
   INVALID_PARSE_VSET_NAME = 1,
-  ERROR = 2
+  ERROR = 2,
+  PARSE_VSET_FULL = 3
 }
 
 exception InvalidParseVSetOperation {

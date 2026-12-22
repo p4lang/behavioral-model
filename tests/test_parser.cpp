@@ -1433,6 +1433,58 @@ TEST_F(ParseVSetTest, NonAlignedWithMask) {
   ASSERT_EQ(nullptr, parseState(&pkt, nullptr, &bytes_parsed));
 }
 
+TEST_F(ParseVSetTest, AddFailsWhenFull) {
+  ParseVSet vset("vset", 0, 16, 2);
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, vset.add(ByteContainer("0x0001")));
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, vset.add(ByteContainer("0x0002")));
+  ByteContainer v3("0x0003");
+  ASSERT_EQ(ParseVSet::ErrorCode::PARSE_VSET_FULL, vset.add(v3));
+  ASSERT_FALSE(vset.contains(v3));
+  ASSERT_EQ(2u, vset.size());
+}
+
+TEST_F(ParseVSetTest, AddExistingValueWhenFull) {
+  ParseVSet vset("vset", 0, 16, 1);
+  ByteContainer v1("0x0001");
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, vset.add(v1));
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, vset.add(v1));
+  ASSERT_EQ(1u, vset.size());
+}
+
+TEST_F(ParseVSetTest, RemoveAndClearFreeSpace) {
+  ParseVSet vset("vset", 0, 16, 1);
+  ByteContainer v1("0x0001"), v2("0x0002");
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, vset.add(v1));
+  ASSERT_EQ(ParseVSet::ErrorCode::PARSE_VSET_FULL, vset.add(v2));
+  vset.remove(v1);
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, vset.add(v2));
+  ASSERT_EQ(ParseVSet::ErrorCode::PARSE_VSET_FULL, vset.add(v1));
+  vset.clear();
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, vset.add(v1));
+}
+
+TEST_F(ParseVSetTest, MaxSizeIgnoresMask) {
+  ParseVSet vset("vset", 0, 16, 2);
+  set_parse_kb({{0, 16}});  // f16
+  ParseState dummy1("dummy1", 1);
+  size_t bytes_parsed = 0;
+  parseState.add_switch_case_vset_with_mask(
+      &vset, ByteContainer("0xff00"), &dummy1);
+
+  // both values are 0xab00 once masked, but they use 2 entries
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, vset.add(ByteContainer("0xab01")));
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, vset.add(ByteContainer("0xab02")));
+  ASSERT_EQ(ParseVSet::ErrorCode::PARSE_VSET_FULL,
+            vset.add(ByteContainer("0xcd01")));
+
+  auto pkt = get_pkt();
+  auto &f16 = pkt.get_phv()->get_field(header_id, 0);
+  f16.set(0xab03);
+  ASSERT_EQ(&dummy1, parseState(&pkt, nullptr, &bytes_parsed));
+  f16.set(0xcd01);  // rejected value must not reach the parser
+  ASSERT_EQ(nullptr, parseState(&pkt, nullptr, &bytes_parsed));
+}
+
 extern bool WITH_VALGRIND;  // defined in main.cpp
 
 // test added after I detected a race condition in ParseVSet's shadow copies
