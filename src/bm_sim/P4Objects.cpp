@@ -2339,6 +2339,13 @@ P4Objects::init_objects(std::istream *is,
 }
 
 void
+P4Objects::set_direct_meter_color_map(
+    const std::vector<Meter::color_t> &color_map) {
+  for (const auto &e : match_action_tables_map)
+    e.second->get_match_table()->set_direct_meter_color_map(color_map);
+}
+
+void
 P4Objects::reset_state() {
   // TODO(antonin): is this robust?
   for (const auto &e : match_action_tables_map) {

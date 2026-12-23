@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026 The P4 Language Consortium
+#
+# SPDX-License-Identifier: Apache-2.0
+
+name: Label issues and pull requests
+
+on:
+  issues:
+    types: [opened, edited]
+  pull_request_target:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    if: >-
+      github.repository == 'p4lang/behavioral-model' &&
+      (github.event.action == 'opened' || github.event.changes.title != null)
+    runs-on: ubuntu-latest
+    steps:
+      # Use only event metadata. Never check out PR code in this privileged workflow.
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const {issue, pull_request: pr} = context.payload;
+            const item = pr ?? issue;
+            const params = {...context.repo, issue_number: item.number};
+            const topics = new Map([
+              ['core', 'core'],
+              ['bmv2', 'bmv2'],
+              ['simple_switch', 'bmv2'],
+              ['v1model', 'bmv2'],
+              ['bmv2-psa', 'bmv2-psa'],
+              ['psa', 'bmv2-psa'],
+              ['psa_switch', 'bmv2-psa'],
+              ['bmv2-pna', 'bmv2-pna'],
+              ['pna', 'bmv2-pna'],
+              ['pna_nic', 'bmv2-pna'],
+              ['control-plane', 'control-plane'],
+              ['p4runtime', 'control-plane'],
+              ['grpc', 'grpc'],
+              ['simple_switch_grpc', 'grpc'],
+              ['runtime-cli', 'runtime-cli'],
+              ['runtime_cli', 'runtime-cli'],
+              ['performance', 'performance'],
+              ['dependencies', 'dependencies'],
+              ['python', 'python'],
+              ['question', 'question'],
+              ['p4-spec', 'p4-spec'],
+              ['docs', 'documentation'],
+              ['documentation', 'documentation'],
+              ['infra', 'infrastructure'],
+              ['infrastructure', 'infrastructure'],
+              ['build', 'infrastructure'],
+              ['cmake', 'infrastructure'],
+              ['autoconf', 'infrastructure'],
+              ['autotools', 'infrastructure'],
+              ['bazel', 'infrastructure'],
+              ['ci', 'infrastructure'],
+            ]);
+            const types = new Map([['bug', 'Bug'], ['feature', 'Feature'], ['task', 'Task']]);
+            const labels = new Set();
+            const requestedTypes = new Set();
+            const title = item.title.toLowerCase();
+            for (const [, bracket, prefix] of title.matchAll(/\[([\w-]+)\]|^([\w-]+):/g)) {
+              const tag = bracket ?? prefix;
+              if (topics.has(tag)) labels.add(topics.get(tag));
+              if (types.has(tag)) requestedTypes.add(types.get(tag));
+            }
+            for (const label of item.labels) labels.delete(label.name);
+            if (labels.size) {
+              await github.rest.issues.addLabels({...params, labels: [...labels]});
+            }
+            // A maintainer may have set the type since GitHub sent the event.
+            if (!pr && requestedTypes.size === 1) {
+              const {data} = await github.rest.issues.get(params);
+              if (!data.type) {
+                await github.rest.issues.update({...params, type: [...requestedTypes][0]});
+              }
+            }

@@ -798,6 +798,53 @@ TYPED_TEST(TableSizeTwo, Meters) {
   ASSERT_EQ(MatchErrorCode::INVALID_HANDLE, rc);
 }
 
+// The value that a direct meter writes to its target field for each color, with
+// and without a color map.
+TYPED_TEST(TableSizeTwo, MeterColorMap) {
+  const std::string key_ = "\x0a\xba";
+  entry_handle_t handle;
+
+  MeterArray meters("meter_test", 0, Meter::MeterType::PACKETS, 2,
+                    this->t_size);
+  this->table->set_direct_meters(&meters, this->testHeader2, 0);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, this->add_entry(key_, &handle));
+
+  Packet pkt = this->get_pkt(64);
+  Field &f = pkt.get_phv()->get_field(this->testHeader1, 0);
+  Field &f_c = pkt.get_phv()->get_field(this->testHeader2, 0);
+
+  // one packet of each color: a committed burst of 1 packet and a peak burst of
+  // 2 packets, with less than one new token per hour
+  const std::vector<Meter::rate_config_t> rates = {
+    Meter::rate_config_t::make(1e-10, 1), Meter::rate_config_t::make(1e-10, 2)};
+  auto green_yellow_red = [&]() {
+    EXPECT_EQ(MatchErrorCode::SUCCESS,
+              this->table->set_meter_rates(handle, rates));
+    f.set("0xaba");
+    std::vector<int> output;
+    for (int i = 0; i < 3; i++) {
+      this->table->apply_action(&pkt);
+      output.push_back(f_c.get_int());
+    }
+    return output;
+  };
+
+  EXPECT_EQ(std::vector<int>({0, 1, 2}), green_yellow_red());
+
+  this->table->set_direct_meter_color_map({1, 2, 0});
+  EXPECT_EQ(std::vector<int>({1, 2, 0}), green_yellow_red());
+
+  // a color which is not in the map is written as it is
+  this->table->set_direct_meter_color_map({1});
+  EXPECT_EQ(std::vector<int>({1, 1, 2}), green_yellow_red());
+
+  // no meter is executed on a miss, so the field does not change
+  f.set("0xab9");
+  f_c.set(99);
+  this->table->apply_action(&pkt);
+  EXPECT_EQ(99, f_c.get_int());
+}
+
 TYPED_TEST(TableSizeTwo, Valid) {
   std::string key_ = "\x0a\xba";
   bool valid = true;
@@ -1872,6 +1919,71 @@ TEST_F(TableIndirectWS, EmptyGroup) {
   EXPECT_EQ(rc, MatchErrorCode::SUCCESS);
 
   lookup(pkt, &hit, &lookup_handle);
+}
+
+// A lookup that yields an empty group runs no action. On a hit, the next node
+// is the first node of the hit branch if the table has one. Otherwise it is
+// the first node of the miss branch if the table has one, or else the node
+// that follows the table when no action runs ("base_default_next").
+TEST_F(TableIndirectWS, EmptyGroupNextNode) {
+  MatchErrorCode rc;
+  grp_hdl_t grp;
+  mbr_hdl_t mbr;
+  entry_handle_t handle;
+  entry_handle_t lookup_handle;
+  bool hit;
+  DummyNode node_action, node_base_default, node_hit, node_miss;
+  DummyNode node_unset;  // lookup() has to overwrite it
+  const ControlFlowNode *next_node;
+
+  table->set_next_node(0, &node_action);
+  table->set_next_node_miss_default(&node_base_default);
+
+  auto pkt = get_pkt(64);
+  Field &f = pkt.get_phv()->get_field(testHeader1, 0);
+
+  rc = action_profile.create_group(&grp);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  rc = add_member(666u, &mbr);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  rc = action_profile.add_member_to_group(mbr, grp);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  rc = add_entry_ws("\x0a\xba", grp, &handle);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  rc = table->set_default_group(grp);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+
+  f.set("0xaba");
+  ASSERT_EQ(&node_action, table->apply_action(&pkt));
+
+  // the entry and the default entry still point to the group
+  rc = action_profile.remove_member_from_group(mbr, grp);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+
+  // hit
+  next_node = &node_unset;
+  const ActionEntry &entry = table->lookup(pkt, &hit, &lookup_handle,
+                                           &next_node);
+  ASSERT_TRUE(hit);
+  ASSERT_EQ(nullptr, entry.action_fn.get_action_fn());
+  ASSERT_EQ(&node_base_default, next_node);
+  ASSERT_EQ(&node_base_default, table->apply_action(&pkt));
+
+  // miss, with the default group
+  f.set("0xabb");
+  next_node = &node_unset;
+  table->lookup(pkt, &hit, &lookup_handle, &next_node);
+  ASSERT_FALSE(hit);
+  ASSERT_EQ(&node_base_default, next_node);
+  ASSERT_EQ(&node_base_default, table->apply_action(&pkt));
+
+  // the P4 program uses the hit / miss result of the table
+  table->set_next_node_hit(&node_hit);
+  table->set_next_node_miss(&node_miss);
+  f.set("0xaba");
+  ASSERT_EQ(&node_hit, table->apply_action(&pkt));
+  f.set("0xabb");
+  ASSERT_EQ(&node_miss, table->apply_action(&pkt));
 }
 
 TEST_F(TableIndirectWS, CustomGroupSelection) {
