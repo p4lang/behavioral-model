@@ -2596,6 +2596,7 @@ class RuntimeAPI(cmd.Cmd):
     def complete_set_crc32_parameters(self, text, line, start_index, end_index):
         return self._complete_crc(text, 32)
 
+    @handle_bad_input
     def do_set_toeplitz_hash_key(self, line):
         "Set Toeplitz hash key: set_toeplitz_hash_key <name> <key in hex string>"
         args = line.split()
