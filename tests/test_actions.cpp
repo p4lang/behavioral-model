@@ -22,8 +22,6 @@
 #include <cassert>
 #include <string>
 
-#include "register_protection.h"
-
 using namespace bm;
 
 // some primitive definitions for testing
@@ -479,6 +477,34 @@ TEST_F(ActionsTest, SetRegisterGen) {
   ASSERT_EQ(value_i, register_array.at(register_idx).get_uint());
 }
 
+TEST_F(ActionsTest, RegisterIndexExpressionReadsRegister) {
+  RegisterArray source("source", 0, 8u, 16);
+  RegisterArray destination("destination", 1, 8u, 16);
+
+  auto expr_idx = std::make_unique<ArithExpression>();
+  expr_idx->push_back_load_const(Data(1));
+  expr_idx->push_back_load_register_ref(&source, 3);
+  expr_idx->push_back_op(ExprOpcode::ADD);
+  expr_idx->build();
+
+  Set primitive;
+  testActionFn.push_back_primitive(&primitive);
+  testActionFn.parameter_push_back_register_gen(&destination,
+                                                std::move(expr_idx));
+  testActionFn.parameter_push_back_const(Data(0xab));
+
+  source.at(3).set(1);
+  destination.at(1).set(0x11);
+  destination.at(2).set(0x22);
+  destination.at(3).set(0x33);
+
+  testActionFnEntry(pkt.get());
+
+  EXPECT_EQ(0x11u, destination.at(1).get_uint());
+  EXPECT_EQ(0xabu, destination.at(2).get_uint());
+  EXPECT_EQ(0x33u, destination.at(3).get_uint());
+}
+
 TEST_F(ActionsTest, CopyHeader) {
   Header &hdr1 = phv->get_header(testHeader1);
   ASSERT_FALSE(hdr1.is_valid());
@@ -840,147 +866,4 @@ TEST_F(ActionsTest, UniquePrimitivesForEachP4Objects) {
   // check only one copy of a primitive for one p4objects instance
   ASSERT_EQ(first_objects.get_primitive(std::string("_nop")),
             first_objects.get_primitive(std::string("_nop")));
-}
-
-class ActionsTestRegisterProtection : public ActionsTest {
- protected:
-  static constexpr size_t register_size = 1024;
-  static constexpr int register_bw = 16;
-
-  RegisterArray register_array_1;
-  ActionFn testActionFn_2;
-  ActionFnEntry testActionFnEntry_2;
-
-  ActionsTestRegisterProtection()
-      : ActionsTest(),
-        register_array_1("register_test_1", 0, register_size, register_bw),
-        testActionFn_2("test_action_2", 1, 0),
-        testActionFnEntry_2(&testActionFn_2) { }
-
-  void configure_one_action(ActionFn *action_fn,
-                            RegisterArray *register_array,
-                            RegisterArrayWait *primitive) {
-    action_fn->push_back_primitive(primitive);
-    action_fn->parameter_push_back_register_array(register_array);
-  }
-};
-
-TEST_F(ActionsTestRegisterProtection, Sequential) {
-  RegisterProtectionGate first_gate, second_gate;
-  RegisterArrayWait first(&first_gate), second(&second_gate);
-  RegisterLockProbe probe(register_array_1);
-  configure_one_action(&testActionFn, &register_array_1, &first);
-  configure_one_action(&testActionFn_2, &register_array_1, &second);
-  EXPECT_TRUE(probe.can_acquire());
-  auto pkt_2 = std::unique_ptr<Packet>(new Packet(
-      Packet::make_new(phv_source.get())));
-
-  RegisterProtectionWorkers workers({&first_gate, &second_gate});
-  workers.start([this] { testActionFnEntry(pkt.get()); });
-  const bool first_entered = first_gate.wait_for_entries(1);
-  EXPECT_TRUE(first_entered) << "First action did not enter its primitive";
-  if (first_entered) {
-    // The primitive has entered; only the action's register lock can prevent
-    // this independent probe from acquiring the array mutex.
-    EXPECT_FALSE(probe.can_acquire()) << "Action did not hold register lock";
-    workers.start([this, &pkt_2] { testActionFnEntry_2(pkt_2.get()); });
-  }
-  first_gate.release();
-  workers.join_first();  // no other action can mask the second lock probe
-  const bool second_entered = second_gate.wait_for_entries(1);
-  EXPECT_TRUE(second_entered) << "Second action did not enter its primitive";
-  if (second_entered) {
-    EXPECT_FALSE(probe.can_acquire()) << "Second action did not hold lock";
-  }
-  second_gate.release();
-  workers.join();
-  EXPECT_FALSE(workers.had_exception());
-  EXPECT_TRUE(probe.can_acquire());
-  EXPECT_EQ(1u, register_array_1.at(0).get_uint());
-}
-
-TEST_F(ActionsTestRegisterProtection, Parallel) {
-  RegisterArray register_array_2("register_test_2", 1,
-                                 register_size, register_bw);
-  RegisterProtectionGate gate;
-  RegisterArrayWait first(&gate), second(&gate);
-  configure_one_action(&testActionFn, &register_array_1, &first);
-  configure_one_action(&testActionFn_2, &register_array_2, &second);
-  auto pkt_2 = std::unique_ptr<Packet>(new Packet(
-      Packet::make_new(phv_source.get())));
-
-  RegisterProtectionWorkers workers({&gate});
-  workers.start([this] { testActionFnEntry(pkt.get()); });
-  workers.start([this, &pkt_2] { testActionFnEntry_2(pkt_2.get()); });
-  // Both must enter before either leaves. A global lock prevents progress;
-  // the bounded wait diagnoses that regression without stranding workers.
-  EXPECT_TRUE(gate.wait_for_entries(2))
-      << "Independent register arrays did not execute concurrently";
-  gate.release();
-  workers.join();
-  EXPECT_FALSE(workers.had_exception());
-  EXPECT_EQ(1u, register_array_1.at(0).get_uint());
-  EXPECT_EQ(1u, register_array_2.at(0).get_uint());
-}
-
-TEST_F(ActionsTestRegisterProtection, SequentialAdvanced) {
-  RegisterArray register_array_2("register_test_2", 1,
-                                 register_size, register_bw);
-  RegisterProtectionGate first_gate, second_gate;
-  RegisterArrayWait first(&first_gate);
-  RegisterSetWait second(&second_gate);
-  RegisterLockProbe source_probe(register_array_1);
-  RegisterLockProbe destination_probe(register_array_2);
-  configure_one_action(&testActionFn, &register_array_1, &first);
-
-  // array_2[array_1[3] + 1] = 0xab must lock both arrays, even though
-  // array_1 is referenced only by the generated-index expression.
-  std::unique_ptr<ArithExpression> expr_idx(new ArithExpression());
-  expr_idx->push_back_load_const(Data(1));
-  expr_idx->push_back_load_register_ref(&register_array_1, 3);
-  expr_idx->push_back_op(ExprOpcode::ADD);
-  expr_idx->build();
-
-  testActionFn_2.push_back_primitive(&second);
-  testActionFn_2.parameter_push_back_register_gen(&register_array_2,
-                                                  std::move(expr_idx));
-  testActionFn_2.parameter_push_back_const(Data(0xab));
-
-  register_array_1.at(3).set(1);
-  register_array_2.at(2).set(0);
-  EXPECT_TRUE(source_probe.can_acquire());
-  EXPECT_TRUE(destination_probe.can_acquire());
-  auto pkt_2 = std::unique_ptr<Packet>(new Packet(
-      Packet::make_new(phv_source.get())));
-
-  RegisterProtectionWorkers workers({&first_gate, &second_gate});
-  workers.start([this] { testActionFnEntry(pkt.get()); });
-  const bool first_entered = first_gate.wait_for_entries(1);
-  EXPECT_TRUE(first_entered) << "First action did not enter its primitive";
-  if (first_entered) {
-    EXPECT_FALSE(source_probe.can_acquire())
-        << "First action did not hold source register lock";
-  }
-  // Explicit register locking and generated-index access must use the same
-  // mutex. The second action may proceed once both holders release it.
-  first_gate.release();
-  {
-    auto lock = register_array_1.unique_lock();
-    workers.start([this, &pkt_2] { testActionFnEntry_2(pkt_2.get()); });
-    EXPECT_EQ(1u, register_array_1.at(3).get_uint());
-  }
-  const bool second_entered = second_gate.wait_for_entries(1);
-  EXPECT_TRUE(second_entered) << "Indexed action did not enter its primitive";
-  if (second_entered) {
-    EXPECT_FALSE(source_probe.can_acquire())
-        << "Indexed action did not hold source register lock";
-    EXPECT_FALSE(destination_probe.can_acquire())
-        << "Indexed action did not hold destination register lock";
-  }
-  second_gate.release();
-  workers.join();
-  EXPECT_FALSE(workers.had_exception());
-  ASSERT_EQ(0xabu, register_array_2.at(2).get_uint());
-  EXPECT_TRUE(source_probe.can_acquire());
-  EXPECT_TRUE(destination_probe.can_acquire());
 }

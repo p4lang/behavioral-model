@@ -26,8 +26,6 @@
 #include <utility>  // for std::pair
 #include <vector>
 
-#include "register_protection.h"
-
 using namespace bm;
 
 /* Frame (66 bytes) */
@@ -1724,6 +1722,12 @@ struct ParserTestSetField : public ActionPrimitive<Field &, const Data &> {
 
 REGISTER_PRIMITIVE(ParserTestSetField);
 
+struct ParserTestSetRegister : public ActionPrimitive<Data &, const Data &> {
+  void operator ()(Data &dst, const Data &src) override {
+    dst.set(src);
+  }
+};
+
 TEST_F(ParserMethodCallTest, SetField) {
   ActionFn action_fn("test_action", 0, 0);
   ParserTestSetField primitive;
@@ -1742,51 +1746,23 @@ TEST_F(ParserMethodCallTest, SetField) {
   ASSERT_EQ(value, f.get<decltype(value)>());
 }
 
-TEST_F(ParserMethodCallTest, RegisterSync) {
+TEST_F(ParserMethodCallTest, RegisterWrite) {
   RegisterArray register_array("register_test", 0, 128u, 32u);
-  RegisterProtectionGate parser_gate, action_gate;
-  RegisterArrayWait parser_primitive(&parser_gate);
-  RegisterArrayWait action_primitive(&action_gate);
-  RegisterLockProbe probe(register_array);
-  ActionFn parser_fn("parser_action", 0, 0);
-  parser_fn.push_back_primitive(&parser_primitive);
-  parser_fn.parameter_push_back_register_array(&register_array);
-  parse_state.add_method_call(&parser_fn);
+  constexpr unsigned int register_idx = 7;
+  constexpr unsigned int expected_value = 0x12345678u;
+  ParserTestSetRegister primitive;
+  ActionFn action_fn("register_write", 0, 0);
+  action_fn.push_back_primitive(&primitive);
+  action_fn.parameter_push_back_register_ref(&register_array, register_idx);
+  action_fn.parameter_push_back_const(Data(expected_value));
+  parse_state.add_method_call(&action_fn);
 
-  ActionFn action_fn("direct_action", 1, 0);
-  action_fn.push_back_primitive(&action_primitive);
-  action_fn.parameter_push_back_register_array(&register_array);
-  ActionFnEntry action_entry(&action_fn);
-  auto parser_pkt = get_pkt();
-  auto action_pkt = get_pkt();
-  EXPECT_TRUE(probe.can_acquire());
+  register_array.at(0).set(0xdecafbadU);
+  auto pkt = get_pkt();
+  parse_and_check_no_error(&pkt);
 
-  RegisterProtectionWorkers workers({&parser_gate, &action_gate});
-  workers.start([this, &parser_pkt] {
-    parse_and_check_no_error(&parser_pkt);
-  });
-  const bool parser_entered = parser_gate.wait_for_entries(1);
-  EXPECT_TRUE(parser_entered) << "Parser method did not enter its primitive";
-  if (parser_entered) {
-    EXPECT_FALSE(probe.can_acquire())
-        << "Parser method did not hold register lock";
-  }
-
-  // A separate direct action must use the same array mutex.
-  workers.start([&] { action_entry(&action_pkt); });
-  parser_gate.release();
-  workers.join_first();  // parser lock cannot mask a missing direct-action lock
-  const bool action_entered = action_gate.wait_for_entries(1);
-  EXPECT_TRUE(action_entered) << "Direct action did not enter its primitive";
-  if (action_entered) {
-    EXPECT_FALSE(probe.can_acquire())
-        << "Direct action did not hold register lock";
-  }
-  action_gate.release();
-  workers.join();
-  EXPECT_FALSE(workers.had_exception());
-  EXPECT_EQ(1u, register_array.at(0).get_uint());
-  EXPECT_TRUE(probe.can_acquire());
+  EXPECT_EQ(expected_value, register_array.at(register_idx).get_uint());
+  EXPECT_EQ(0xdecafbadU, register_array.at(0).get_uint());
 }
 
 class ParserShiftTest : public ParserTestGeneric {

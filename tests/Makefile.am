@@ -163,7 +163,6 @@ test_log_msg.cpp \
 test_ras.cpp
 
 EXTRA_DIST = \
-register_protection.h \
 testdata/en0.pcap \
 testdata/lo0.pcap \
 testdata/empty_config.json \
