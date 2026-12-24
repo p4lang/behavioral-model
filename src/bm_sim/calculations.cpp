@@ -13,6 +13,7 @@
 #include <bm/bm_sim/logger.h>
 #include <bm/bm_sim/packet.h>
 #include <bm/bm_sim/phv.h>
+#include <bm/spdlog/fmt/ostr.h>
 #include <netinet/in.h>
 #include <xxhash.h>
 
@@ -550,7 +551,7 @@ CustomCrcErrorCode
 CustomCrcMgr<T>::update_config(NamedCalculation *calculation,
                                const crc_config_t &config) {
   Logger::get()->info("Updating config of custom crc {}: {}",
-                      calculation->get_name(), config);
+                      calculation->get_name(), fmt::streamed(config));
   auto raw_c_iface = calculation->get_raw_calculation();
   return update_config(raw_c_iface, config);
 }

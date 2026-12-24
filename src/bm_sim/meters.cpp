@@ -13,6 +13,8 @@
 #include <bm/bm_sim/packet.h>
 
 #include <algorithm>
+#include <istream>
+#include <ostream>
 #include <vector>
 #include <string>
 

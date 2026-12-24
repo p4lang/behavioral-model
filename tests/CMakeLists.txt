@@ -69,6 +69,7 @@ set(TESTS
   test_headers
   test_learning
   test_log_msg
+  test_logger
   test_meters
   test_p4objects
   test_packet
@@ -136,6 +137,7 @@ add_executable(test_all
   test_headers.cpp
   test_learning.cpp
   test_log_msg.cpp
+  test_logger.cpp
   test_meters.cpp
   test_p4objects.cpp
   test_packet.cpp
