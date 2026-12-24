@@ -44,7 +44,7 @@ class PSA_RegisterBoundsTest : public ::testing::Test {
   Field &value() { return packet->get_phv()->get_field(0, 0); }
 
   // register_read(meta.value, regs, index)
-  void read(size_t index) {
+  void read(const Data &index) {
     auto primitive =
         ActionOpcodesMap::get_instance()->get_primitive("register_read");
     ASSERT_NE(nullptr, primitive);
@@ -52,20 +52,20 @@ class PSA_RegisterBoundsTest : public ::testing::Test {
     fn.push_back_primitive(primitive.get());
     fn.parameter_push_back_field(0, 0);
     fn.parameter_push_back_register_array(&regs);
-    fn.parameter_push_back_const(Data(index));
+    fn.parameter_push_back_const(index);
     ActionFnEntry entry(&fn);
     entry(packet.get());
   }
 
   // register_write(regs, index, value)
-  void write(size_t index, unsigned int v) {
+  void write(const Data &index, unsigned int v) {
     auto primitive =
         ActionOpcodesMap::get_instance()->get_primitive("register_write");
     ASSERT_NE(nullptr, primitive);
     ActionFn fn("write", 0, 0);
     fn.push_back_primitive(primitive.get());
     fn.parameter_push_back_register_array(&regs);
-    fn.parameter_push_back_const(Data(index));
+    fn.parameter_push_back_const(index);
     fn.parameter_push_back_const(Data(v));
     ActionFnEntry entry(&fn);
     entry(packet.get());
@@ -75,10 +75,10 @@ class PSA_RegisterBoundsTest : public ::testing::Test {
 }  // namespace
 
 TEST_F(PSA_RegisterBoundsTest, InBounds) {
-  write(2, 0xab);
-  read(2);
+  write(Data(2), 0xab);
+  read(Data(2));
   EXPECT_EQ(0xabu, value().get<unsigned int>());
-  read(1);
+  read(Data(1));
   EXPECT_EQ(0u, value().get<unsigned int>());
 }
 
@@ -86,19 +86,34 @@ TEST_F(PSA_RegisterBoundsTest, InBounds) {
 // unspecified value; psa_switch leaves the destination unchanged, in every
 // build.
 TEST_F(PSA_RegisterBoundsTest, ReadOutOfBounds) {
-  for (size_t i = 0; i < kSize; i++) write(i, 0x10 + i);
+  for (size_t i = 0; i < kSize; i++) write(Data(i), 0x10 + i);
   value().set(0xdead);
-  read(kSize);
+  read(Data(size_t{kSize}));
   EXPECT_EQ(0xdeadu, value().get<unsigned int>());
-  read(1000000);
+  read(Data(1000000));
   EXPECT_EQ(0xdeadu, value().get<unsigned int>());
 }
 
 // PSA v1.2 section 7.9: a write at an out-of-bounds index has no effect, in
 // every build.
 TEST_F(PSA_RegisterBoundsTest, WriteOutOfBounds) {
-  write(kSize, 0x55);
-  write(1000000, 0x55);
+  write(Data(size_t{kSize}), 0x55);
+  write(Data(1000000), 0x55);
   for (size_t i = 0; i < kSize; i++)
     EXPECT_EQ(0u, regs[i].get<unsigned int>()) << "index " << i;
+}
+
+// The low 32 or 64 bits of these indexes are in bounds, so the whole index has
+// to be checked.
+TEST_F(PSA_RegisterBoundsTest, WideIndex) {
+  for (size_t i = 0; i < kSize; i++) write(Data(i), 0x10 + i);
+  for (const char *index : {"0x100000000",             // 2^32
+                            "0x10000000000000001"}) {  // 2^64 + 1
+    value().set(0xdead);
+    read(Data(index));
+    EXPECT_EQ(0xdeadu, value().get<unsigned int>()) << "index " << index;
+    write(Data(index), 0x55);
+  }
+  for (size_t i = 0; i < kSize; i++)
+    EXPECT_EQ(0x10 + i, regs[i].get<unsigned int>()) << "index " << i;
 }

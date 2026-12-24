@@ -307,6 +307,12 @@ class count : public ActionPrimitive<CounterArray &, const Data &> {
 
 REGISTER_PRIMITIVE(count);
 
+// Checks the whole index before get<size_t>(), which keeps only the low bits of
+// a wider index.
+static bool index_in_range(const Data &index, size_t size) {
+  return index.sign() >= 0 && index < Data(size);
+}
+
 // PSA v1.2 section 7.9: a write at an out-of-bounds index has no effect, and a
 // read returns an unspecified value. When the check of a read fails, the
 // destination is left unchanged, as in debug builds of simple_switch. The index
@@ -314,15 +320,15 @@ REGISTER_PRIMITIVE(count);
 class register_read
   : public ActionPrimitive<Field &, const RegisterArray &, const Data &> {
   void operator ()(Field &dst, const RegisterArray &src, const Data &idx) {
-    auto i = idx.get_uint();
-    if (i >= src.size()) {
+    if (!index_in_range(idx, src.size())) {
         BMLOG_ERROR_PKT(get_packet(),
                         "Attempted to read register '{}' with size {}"
                         " at out-of-bounds index {}."
                         "  Dest field was not updated.",
-                        src.get_name(), src.size(), i);
+                        src.get_name(), src.size(), idx.get_string_repr());
         return;
     }
+    auto i = idx.get<size_t>();
     dst.set(src[i]);
     BMLOG_TRACE_PKT(get_packet(),
                     "Read register '{}' at index {} read value {}",
@@ -335,15 +341,15 @@ REGISTER_PRIMITIVE(register_read);
 class register_write
   : public ActionPrimitive<RegisterArray &, const Data &, const Data &> {
   void operator ()(RegisterArray &dst, const Data &idx, const Data &src) {
-    auto i = idx.get_uint();
-    if (i >= dst.size()) {
+    if (!index_in_range(idx, dst.size())) {
         BMLOG_ERROR_PKT(get_packet(),
                         "Attempted to write register '{}' with size {}"
                         " at out-of-bounds index {}."
                         "  No register array elements were updated.",
-                        dst.get_name(), dst.size(), i);
+                        dst.get_name(), dst.size(), idx.get_string_repr());
         return;
     }
+    auto i = idx.get<size_t>();
     dst[i].set(src);
     BMLOG_TRACE_PKT(get_packet(),
                     "Wrote register '{}' at index {} with value {}",
