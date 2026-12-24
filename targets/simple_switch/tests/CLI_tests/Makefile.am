@@ -11,7 +11,8 @@ table_dump_extra.test \
 indirect_res.test \
 mc_dump.test \
 pvs.test \
-table_modify.test
+table_modify.test \
+bad_values.test
 
 # run_one_test.py.in included by default
 # note that we do not distribute the P4 files on purpose (there is no point),
@@ -41,4 +42,7 @@ testdata/pvs.out \
 testdata/pvs.json \
 table_modify.test \
 testdata/table_modify.in \
-testdata/table_modify.out
+testdata/table_modify.out \
+bad_values.test \
+testdata/bad_values.in \
+testdata/bad_values.out

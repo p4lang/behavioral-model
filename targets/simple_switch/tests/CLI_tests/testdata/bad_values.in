@@ -1,0 +1,16 @@
+table_add send_frame rewrite_mac -1 => 00:00:00:00:00:01
+table_add send_frame rewrite_mac 512 => 00:00:00:00:00:01
+table_add send_frame rewrite_mac 1000 => 00:00:00:00:00:01
+table_add send_frame rewrite_mac 511 => 00:00:00:00:00:01
+table_add forward set_dmac 10.0.0.256 => 00:00:00:00:00:01
+table_add forward set_dmac 10.0.0.1 => 00:00:00:00:00:1ff
+table_add forward set_dmac 10.0.0.1 => 00:00:00:00:00:-1
+act_prof_create_member ecmp_action_profile set_nhop 10.0.0.1 512
+act_prof_create_member ecmp_action_profile set_nhop 255.255.255.255 511
+table_indirect_add ecmp_group 10.0.0.0/abc => 0
+table_indirect_add ecmp_group 10.0.0.0/33 => 0
+table_indirect_add ecmp_group 10.0.0.0/32 => 0
+table_indirect_add ecmp_group 0.0.0.0/0 => 0
+table_num_entries send_frame
+table_num_entries forward
+table_num_entries ecmp_group

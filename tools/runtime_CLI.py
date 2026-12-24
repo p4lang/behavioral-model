@@ -471,7 +471,8 @@ def ipv4Addr_to_bytes(addr):
     if len(s) != 4:
         raise UIn_BadIPv4Error()
     try:
-        return [int(b) for b in s]
+        # bytes() rejects a value that does not fit in a byte
+        return list(bytes(int(b) for b in s))
     except Exception:
         raise UIn_BadIPv4Error()
 
@@ -483,7 +484,7 @@ def macAddr_to_bytes(addr):
     if len(s) != 6:
         raise UIn_BadMacError()
     try:
-        return [int(b, 16) for b in s]
+        return list(bytes(int(b, 16) for b in s))
     except Exception:
         raise UIn_BadMacError()
 
@@ -545,6 +546,9 @@ def parse_param(input_str, bitwidth):
         raise UIn_BadParamError(
             "Invalid input, could not cast to integer, try in hex with 0x prefix"
         )
+    if not 0 <= input_ < (1 << bitwidth):
+        raise UIn_BadParamError(
+            "Input should be non-negative and fit within {} bits".format(bitwidth))
     try:
         return int_to_bytes(input_, (bitwidth + 7) // 8)
     except UIn_BadParamError:
@@ -602,6 +606,10 @@ def parse_match_key(table, key_fields):
                 raise UIn_MatchKeyError(
                     "Invalid LPM value {}, use '/' to separate prefix "
                     "and length".format(field))
+            if not length.isdecimal() or int(length) > bw:
+                raise UIn_MatchKeyError(
+                    "Invalid prefix length {}, it should be between 0 and "
+                    "{}".format(length, bw))
             key = bytes_to_string(parse_param_(prefix, bw))
             param = BmMatchParam(type=param_type,
                                  lpm=BmMatchParamLPM(key, int(length)))
@@ -613,7 +621,9 @@ def parse_match_key(table, key_fields):
                     "Invalid ternary value {}, use '&&&' to separate key and "
                     "mask".format(field))
             key = bytes_to_string(parse_param_(key, bw))
-            mask = bytes_to_string(parse_param_(mask, bw))
+            # Accept a mask such as 0xffff for a 9-bit field, the extra bits
+            # do not change the match
+            mask = bytes_to_string(parse_param_(mask, (bw + 7) // 8 * 8))
             if len(mask) != len(key):
                 raise UIn_MatchKeyError(
                     "Key and mask have different lengths in expression %s" % field
