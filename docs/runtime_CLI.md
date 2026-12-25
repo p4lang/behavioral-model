@@ -464,7 +464,8 @@ exists, and neither will `pvs_remove` if the value you want to remove does not
 exist in the value set.
 
 `pvs_add` fails with `PARSE_VSET_FULL` if the value is new and the value set
-already holds as many values as the size declared in the P4 program.
+already holds as many values as the size declared in the P4 program. For a P4_14
+value set without a declared size, p4c uses 4.
 
 The bmv2 value set implementation does *not* support match types other than
 exact.
