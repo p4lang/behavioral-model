@@ -12,6 +12,7 @@ indirect_res.test \
 mc_dump.test \
 pvs.test \
 table_modify.test \
+set_toeplitz_hash_key.test \
 bad_values.test
 
 # run_one_test.py.in included by default
@@ -43,6 +44,9 @@ testdata/pvs.json \
 table_modify.test \
 testdata/table_modify.in \
 testdata/table_modify.out \
+set_toeplitz_hash_key.test \
+testdata/set_toeplitz_hash_key.in \
+testdata/set_toeplitz_hash_key.out \
 bad_values.test \
 testdata/bad_values.in \
 testdata/bad_values.out

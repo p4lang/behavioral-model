@@ -2688,6 +2688,12 @@ P4Objects::get_pipeline_rt(const std::string &name) const {
   return (it != pipelines_map.end()) ? it->second.get() : nullptr;
 }
 
+NamedCalculation *
+P4Objects::get_named_calculation_rt(const std::string &name) const {
+  auto it = calculations.find(name);
+  return (it != calculations.end()) ? it->second.get() : nullptr;
+}
+
 ExternType *
 P4Objects::get_extern_instance_rt(const std::string &name) const {
   auto it = extern_instances.find(name);

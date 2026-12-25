@@ -708,7 +708,7 @@ Context::set_crc_custom_parameters(
     const std::string &calc_name,
     const typename CustomCrcMgr<T>::crc_config_t &crc_config) {
   std::shared_lock<std::shared_mutex> lock(request_mutex);
-  auto *named_calculation = p4objects_rt->get_named_calculation(calc_name);
+  auto *named_calculation = p4objects_rt->get_named_calculation_rt(calc_name);
   if (!named_calculation) return CustomCrcErrorCode::INVALID_CALCULATION_NAME;
   return CustomCrcMgr<T>::update_config(named_calculation, crc_config);
 }
@@ -725,7 +725,7 @@ Context::set_toeplitz_key(
     const std::string &calc_name,
     const ToeplitzMgr::key_t &key) {
   std::shared_lock<std::shared_mutex> lock(request_mutex);
-  auto *named_calculation = p4objects_rt->get_named_calculation(calc_name);
+  auto *named_calculation = p4objects_rt->get_named_calculation_rt(calc_name);
   if (!named_calculation) return ToeplitzErrorCode::INVALID_CALCULATION_NAME;
   return ToeplitzMgr::update_key(named_calculation, key);
 }
