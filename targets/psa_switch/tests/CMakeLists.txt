@@ -7,7 +7,7 @@ add_definitions(-DTESTDATADIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
 
 set(COMMON_SRCS main.cpp)
 set(TESTS test_internet_checksum test_hash test_meter_counter_bounds
-  test_meter_color_aware)
+  test_meter_color_aware test_resubmit test_register_bounds)
 foreach(TEST_NAME ${TESTS})
   add_executable(${TEST_NAME}
     ${COMMON_SRCS}
@@ -38,6 +38,8 @@ add_executable(psa_switch_test_all
   test_hash.cpp
   test_meter_counter_bounds.cpp
   test_meter_color_aware.cpp
+  test_resubmit.cpp
+  test_register_bounds.cpp
 )
 
 target_link_libraries(psa_switch_test_all
