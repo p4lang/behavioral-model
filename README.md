@@ -242,8 +242,9 @@ sudo dpkg -i /path/to/package.deb
     cmake -DENABLE_WP4_16_STACKS=OFF ..
 
     # Install the Python packages to a specific directory. By default they go
-    # to the active virtual environment, or under CMAKE_INSTALL_PREFIX when it
-    # is set, or else to the Python interpreter's site-packages.
+    # to the site-packages of the Python interpreter if it belongs to a virtual
+    # environment or if CMAKE_INSTALL_PREFIX contains them or is not set, or else
+    # to lib/pythonX.Y/site-packages under CMAKE_INSTALL_PREFIX.
     cmake -DCMAKE_INSTALL_PYTHON_SET_DIR=/path/to/site-packages ..
     ```
 

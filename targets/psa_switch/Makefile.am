@@ -52,6 +52,7 @@ python_PYTHON = pswitch_CLI.py
 # See
 # http://www.gnu.org/software/autoconf/manual/autoconf-2.69/html_node/Installation-Directory-Variables.html
 edit = sed \
+	-e 's|@PYTHON[@]|$(PYTHON)|g' \
 	-e 's|@pythondir[@]|$(pythondir)|g'
 
 psa_switch_CLI: Makefile
