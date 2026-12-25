@@ -324,10 +324,58 @@ TEST_F(PNA_ProgramTest, CounterAndMeterResetState) {
   EXPECT_EQ(1, data[11]);
 }
 
-// The control plane sets the rates of a meter while a packet thread runs it.
-// Built with -fsanitize=thread, this test shows a data race on the meter if
+// meter_reset_rates() removes the rates of one meter and leaves the others.
+TEST_F(PNA_ProgramTest, MeterResetRates) {
+  using bm::Meter;
+  ASSERT_NO_FATAL_FAILURE(start("pna-counter-meter.json"));
+  const std::string m("MainControlImpl.m");
+  const std::vector<Meter::rate_config_t> rates = {
+      Meter::rate_config_t::make(1e-9, 1),
+      Meter::rate_config_t::make(1e-9, 1)};
+
+  // sends a packet to the meter at index and returns the color, -1 on error
+  auto color = [this](char index) -> int {
+    const std::string pkt = ethernet(index);
+    bm::port_t port;
+    std::string data;
+    if (nic.receive(0, pkt.data(), static_cast<int>(pkt.size())) != 0 ||
+        !out.pop(&port, &data) || data.size() != pkt.size())
+      return -1;
+    return data[11];
+  };
+
+  // the first packet takes the only token of the meter
+  for (char index : {1, 2}) {
+    ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+              nic.meter_set_rates(0, m, index, rates));
+    EXPECT_EQ(1, color(index));  // GREEN
+    EXPECT_EQ(0, color(index));  // RED
+  }
+
+  std::vector<Meter::rate_config_t> read_rates;
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            nic.meter_get_rates(0, m, 1, &read_rates));
+  EXPECT_EQ(2u, read_rates.size());
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS, nic.meter_reset_rates(0, m, 1));
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            nic.meter_get_rates(0, m, 1, &read_rates));
+  EXPECT_TRUE(read_rates.empty());
+  EXPECT_EQ(1, color(1));  // no rates: GREEN
+  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
+            nic.meter_get_rates(0, m, 2, &read_rates));
+  EXPECT_EQ(2u, read_rates.size());
+  EXPECT_EQ(0, color(2));  // still RED
+
+  EXPECT_EQ(Meter::MeterErrorCode::INVALID_INDEX,
+            nic.meter_reset_rates(0, m, 4));
+  EXPECT_EQ(Meter::MeterErrorCode::INVALID_METER_NAME,
+            nic.meter_reset_rates(0, "MainControlImpl.c", 0));
+}
+
+// The control plane changes the rates of a meter while a packet thread runs it.
+// Built with -fsanitize=thread, this test can show a data race on the meter if
 // the runtime calls do not hold the lock of the Meter extern instance.
-TEST_F(PNA_ProgramTest, SetMeterRatesWhileMetering) {
+TEST_F(PNA_ProgramTest, UpdateMeterRatesWhileMetering) {
   using bm::Meter;
   ASSERT_NO_FATAL_FAILURE(start("pna-counter-meter.json"));
   const std::string m("MainControlImpl.m");
@@ -335,11 +383,14 @@ TEST_F(PNA_ProgramTest, SetMeterRatesWhileMetering) {
       Meter::rate_config_t::make(1e-9, 1),
       Meter::rate_config_t::make(1e-9, 1)};
   std::atomic<bool> stop{false};
+  int errors = 0;  // read after control has ended
   std::thread control([&] {
-    while (!stop) {
-      nic.meter_set_rates(0, m, 1, rates);
-      nic.meter_array_set_rates(0, m, rates);
-    }
+    const auto success = Meter::MeterErrorCode::SUCCESS;
+    do {
+      if (nic.meter_set_rates(0, m, 1, rates) != success) errors++;
+      if (nic.meter_array_set_rates(0, m, rates) != success) errors++;
+      if (nic.meter_reset_rates(0, m, 1) != success) errors++;
+    } while (!stop);
   });
   const std::string pkt = ethernet(1);
   size_t received = 0;
@@ -353,4 +404,5 @@ TEST_F(PNA_ProgramTest, SetMeterRatesWhileMetering) {
   stop = true;
   control.join();
   EXPECT_EQ(200u, received);
+  EXPECT_EQ(0, errors);
 }
