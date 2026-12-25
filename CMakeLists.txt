@@ -228,12 +228,32 @@ if(ENABLE_MODULES)
   endif()
 endif()
 
-# Identify python installation directory
+# Identify the Python installation directory, unless the user sets it. It is not
+# cached, so that it follows changes of the prefix. Use the site-packages
+# directory of the interpreter if the interpreter belongs to a virtual
+# environment, if CMAKE_INSTALL_PREFIX is the default, or if the directory is
+# under CMAKE_INSTALL_PREFIX. Otherwise, install under CMAKE_INSTALL_PREFIX, like
+# the autotools build does.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-if(NOT DEFINED CMAKE_INSTALL_PYTHON_SET_DIR)
-    set(CMAKE_INSTALL_PYTHON_SET_DIR "${Python3_SITELIB}" CACHE PATH
-        "Directory where Python packages should be installed")
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+    # CMake only sets this in the first run in a build directory.
+    set(BM_DEFAULT_INSTALL_PREFIX "${CMAKE_INSTALL_PREFIX}" CACHE INTERNAL "")
 endif()
+if(NOT DEFINED CMAKE_INSTALL_PYTHON_SET_DIR)
+    # Ask the interpreter: "sudo cmake" does not see an active environment.
+    execute_process(COMMAND "${Python3_EXECUTABLE}" -c
+        "import os, sys; print(sys.prefix != sys.base_prefix or os.path.isdir(os.path.join(sys.prefix, 'conda-meta')))"
+        OUTPUT_VARIABLE _python_in_venv OUTPUT_STRIP_TRAILING_WHITESPACE)
+    file(RELATIVE_PATH _python_rel_dir "${CMAKE_INSTALL_PREFIX}" "${Python3_SITELIB}")
+    if(_python_in_venv OR CMAKE_INSTALL_PREFIX STREQUAL BM_DEFAULT_INSTALL_PREFIX
+       OR NOT _python_rel_dir MATCHES "^\\.\\./")
+        set(CMAKE_INSTALL_PYTHON_SET_DIR "${Python3_SITELIB}")
+    else()
+        set(CMAKE_INSTALL_PYTHON_SET_DIR "${CMAKE_INSTALL_PREFIX}/lib/python${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}/site-packages")
+    endif()
+endif()
+# The CLI launchers (*.in) use this, like in the autotools build.
+set(PYTHON "${Python3_EXECUTABLE}")
 
 # Add subdirectories
 if(WITH_THRIFT)
