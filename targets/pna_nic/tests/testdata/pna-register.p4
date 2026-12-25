@@ -5,8 +5,8 @@
 // Each packet carries a register operation after its Ethernet header:
 // op.write == 1 writes op.value at op.index, otherwise the main control
 // reads the register at op.index into op.value. The register has 4
-// elements, so indexes 4 and above are out of bounds. Every packet is sent
-// to port 1.
+// elements, so indexes 4 and above are out of bounds. The index is wider than
+// 64 bits. Every packet is sent to port 1.
 
 #include <core.p4>
 #include <bmv2/pna.p4>
@@ -19,7 +19,7 @@ header ethernet_t {
 
 header op_t {
     bit<8>  write;
-    bit<8>  index;
+    bit<72> index;
     bit<32> value;
 }
 
@@ -45,7 +45,7 @@ control MainControlImpl(inout headers_t hdr,
                         inout metadata_t meta,
                         in pna_main_input_metadata_t istd,
                         inout pna_main_output_metadata_t ostd) {
-    Register<bit<32>, bit<8>>(4) regs;
+    Register<bit<32>, bit<72>>(4) regs;
 
     apply {
         if (hdr.op.write == 1) {

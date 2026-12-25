@@ -133,10 +133,16 @@ TEST_F(PNA_ProgramTest, DropPacket) {
 // puts the value it reads into the packet.
 TEST_F(PNA_ProgramTest, Register) {
   ASSERT_NO_FATAL_FAILURE(start("pna-register.json"));
-  auto op = [](char write, char index, const std::string &value) {
-    return ethernet('\x00') + std::string(1, write) + std::string(1, index) +
-        value;
+  auto op_wide = [](char write, const std::string &index,
+                    const std::string &value) {
+    return ethernet('\x00') + std::string(1, write) + index + value;
   };
+  auto op = [&op_wide](char write, char index, const std::string &value) {
+    return op_wide(write, std::string(8, '\x00') + index, value);
+  };
+  // 2^32 and 2^64 + 1: their low bits are the valid indexes 0 and 1
+  const std::string wide0("\x00\x00\x00\x00\x01\x00\x00\x00\x00", 9);
+  const std::string wide1("\x01\x00\x00\x00\x00\x00\x00\x00\x01", 9);
   const std::string v1("\x11\x22\x33\x44", 4);
   const std::string v2("\xaa\xaa\xaa\xaa", 4);
   const std::string v3("\xde\xad\xbe\xef", 4);
@@ -146,6 +152,10 @@ TEST_F(PNA_ProgramTest, Register) {
     {op(0, 2, zero), op(0, 2, v1)},  // read regs[2]
     {op(1, 9, v2), op(1, 9, v2)},    // write out of bounds: no effect
     {op(0, 9, v3), op(0, 9, v3)},    // read out of bounds: value unchanged
+    {op_wide(1, wide0, v2), op_wide(1, wide0, v2)},
+    {op_wide(1, wide1, v2), op_wide(1, wide1, v2)},
+    {op_wide(0, wide0, v3), op_wide(0, wide0, v3)},
+    {op_wide(0, wide1, v3), op_wide(0, wide1, v3)},
     {op(0, 0, v3), op(0, 0, zero)},  // the other registers are still 0
     {op(0, 1, v3), op(0, 1, zero)},
     {op(0, 3, v3), op(0, 3, zero)},
