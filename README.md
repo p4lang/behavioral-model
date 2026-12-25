@@ -306,6 +306,15 @@ This will create a `<prog>.json` output file which can now be 'fed' to the bmv2
 In this example \<iface0\> and \<iface1\> are the interfaces which are bound to
 the switch (as ports 0 and 1).
 
+To check a JSON file before deploying it, pass `--validate-config`: the switch
+loads the config (and a `--restore-state` dump, if one is given), prints
+whether they are valid along with the config md5, and exits without binding
+ports or starting the Thrift server:
+
+    ./simple_switch --validate-config <prog>.json
+
+This is handy in CI, where there is usually no testing interface to bind to.
+
 ## Using the CLI to populate tables...
 
 The CLI code can be found at [tools/runtime_CLI.py](tools/runtime_CLI.py). It

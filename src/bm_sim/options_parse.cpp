@@ -146,6 +146,9 @@ OptionsParser::parse(int argc, char *argv[], TargetParserIface *tp,
 #endif
       ("restore-state", po::value<std::string>(),
        "Restore state from file")
+      ("validate-config",
+       "Load the JSON config (and --restore-state dump if given), report "
+       "whether they are valid, then exit without starting the switch")
       ("dump-packet-data", po::value<size_t>(),
        "Specify how many bytes of packet data to dump upon receiving & sending "
        "a packet. We use the logger to dump the packet data, with log level "
@@ -450,6 +453,8 @@ OptionsParser::parse(int argc, char *argv[], TargetParserIface *tp,
   if (vm.count("restore-state")) {
     state_file_path = vm["restore-state"].as<std::string>();
   }
+
+  validate_config_only = vm.count("validate-config") > 0;
 
   if (tp) {
     outstream << "Calling target program-options parser\n";

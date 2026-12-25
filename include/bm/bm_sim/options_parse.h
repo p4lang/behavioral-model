@@ -90,6 +90,7 @@ class OptionsParser {
   bool debugger{false};
   std::string debugger_addr{};
   std::string state_file_path{};
+  bool validate_config_only{false};
   size_t dump_packet_data{0};
   int max_port_count{default_max_port_count};
   std::unordered_set<std::string> options_provided{};
