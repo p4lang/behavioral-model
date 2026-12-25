@@ -237,6 +237,7 @@ TEST_F(PNA_ProgramTest, CounterAndMeterRuntime) {
     bm::port_t port;
     std::string data;
     ASSERT_TRUE(out.pop(&port, &data));
+    ASSERT_EQ(14u, data.size());
     EXPECT_EQ(colors[i], data[11]) << "packet " << i;
   }
 
