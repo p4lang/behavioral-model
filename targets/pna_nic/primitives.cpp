@@ -17,9 +17,6 @@
 #include <bm/bm_sim/phv.h>
 #include <bm/bm_sim/logger.h>
 
-#include <random>
-#include <thread>
-
 #include "pna_nic.h"
 
 namespace bm {
@@ -97,19 +94,7 @@ REGISTER_PRIMITIVE(register_write);
 
 // extern Random: read()
 // p4c does not instantiate the PNA_Random extern, it emits this primitive
-class modify_field_rng_uniform
-  : public ActionPrimitive<Data &, const Data &, const Data &> {
-  void operator ()(Data &f, const Data &b, const Data &e) {
-    // same generator as modify_field_rng_uniform in psa_switch
-    using engine = std::default_random_engine;
-    using hash = std::hash<std::thread::id>;
-    static thread_local engine generator(hash()(std::this_thread::get_id()));
-    using distrib64 = std::uniform_int_distribution<uint64_t>;
-    distrib64 distribution(b.get_uint64(), e.get_uint64());
-    f.set(distribution(generator));
-  }
-};
-
+using core::modify_field_rng_uniform;
 REGISTER_PRIMITIVE(modify_field_rng_uniform);
 
 }  // namespace bm::pna

@@ -14,7 +14,9 @@
       "id" : 1,
       "fields" : [
         ["fixed", 16, false],
-        ["ranged", 16, false]
+        ["ranged", 16, false],
+        ["wide_fixed", 72, false],
+        ["wide_ranged", 72, false]
       ]
     },
     {
@@ -110,7 +112,15 @@
   "header_unions" : [],
   "header_union_stacks" : [],
   "field_lists" : [],
-  "errors" : [],
+  "errors" : [
+    ["NoError", 0],
+    ["PacketTooShort", 1],
+    ["NoMatch", 2],
+    ["StackOutOfBounds", 3],
+    ["HeaderTooShort", 4],
+    ["ParserTimeout", 5],
+    ["ParserInvalidArgument", 6]
+  ],
   "enums" : [
     {
       "name" : "PNA_MeterColor_t",
@@ -170,7 +180,7 @@
       "id" : 0,
       "source_info" : {
         "filename" : "pna-random.p4",
-        "line" : 54,
+        "line" : 63,
         "column" : 8,
         "source_fragment" : "MainDeparserImpl"
       },
@@ -185,7 +195,7 @@
   "learn_lists" : [],
   "actions" : [
     {
-      "name" : "pnarandom48",
+      "name" : "pnarandom55",
       "id" : 0,
       "runtime_data" : [],
       "primitives" : [
@@ -206,7 +216,7 @@
             }
           ],
           "source_info" : {
-            "filename" : "/usr/local/share/p4c/p4include/bmv2/pna.p4",
+            "filename" : "/p4c/p4include/bmv2/pna.p4",
             "line" : 508,
             "column" : 4,
             "source_fragment" : "read"
@@ -229,7 +239,53 @@
             }
           ],
           "source_info" : {
-            "filename" : "/usr/local/share/p4c/p4include/bmv2/pna.p4",
+            "filename" : "/p4c/p4include/bmv2/pna.p4",
+            "line" : 508,
+            "column" : 4,
+            "source_fragment" : "read"
+          }
+        },
+        {
+          "op" : "modify_field_rng_uniform",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["rnd", "wide_fixed"]
+            },
+            {
+              "type" : "hexstr",
+              "value" : "0x010000000000000000"
+            },
+            {
+              "type" : "hexstr",
+              "value" : "0x010000000000000000"
+            }
+          ],
+          "source_info" : {
+            "filename" : "/p4c/p4include/bmv2/pna.p4",
+            "line" : 508,
+            "column" : 4,
+            "source_fragment" : "read"
+          }
+        },
+        {
+          "op" : "modify_field_rng_uniform",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["rnd", "wide_ranged"]
+            },
+            {
+              "type" : "hexstr",
+              "value" : "0x010000000000000000"
+            },
+            {
+              "type" : "hexstr",
+              "value" : "0x027fffffffffffffff"
+            }
+          ],
+          "source_info" : {
+            "filename" : "/p4c/p4include/bmv2/pna.p4",
             "line" : 508,
             "column" : 4,
             "source_fragment" : "read"
@@ -239,7 +295,7 @@
           "op" : "send_to_port",
           "source_info" : {
             "filename" : "pna-random.p4",
-            "line" : 50,
+            "line" : 59,
             "column" : 8,
             "source_fragment" : "send_to_port((PortId_t) 1)"
           },
@@ -259,18 +315,18 @@
       "id" : 0,
       "source_info" : {
         "filename" : "pna-random.p4",
-        "line" : 40,
+        "line" : 43,
         "column" : 8,
         "source_fragment" : "MainControlImpl"
       },
-      "init_table" : "tbl_pnarandom48",
+      "init_table" : "tbl_pnarandom55",
       "tables" : [
         {
-          "name" : "tbl_pnarandom48",
+          "name" : "tbl_pnarandom55",
           "id" : 0,
           "source_info" : {
             "filename" : "pna-random.p4",
-            "line" : 48,
+            "line" : 55,
             "column" : 22,
             "source_fragment" : "= rnd_fixed.read(); ..."
           },
@@ -282,10 +338,10 @@
           "support_timeout" : false,
           "direct_meters" : null,
           "action_ids" : [0],
-          "actions" : ["pnarandom48"],
+          "actions" : ["pnarandom55"],
           "base_default_next" : null,
           "next_tables" : {
-            "pnarandom48" : null
+            "pnarandom55" : null
           },
           "default_entry" : {
             "action_id" : 0,
@@ -303,7 +359,7 @@
   "force_arith" : [],
   "extern_instances" : [],
   "field_aliases" : [],
-  "program" : "./pna-random.p4i",
+  "program" : "pna-random.p4",
   "__meta__" : {
     "version" : [2, 23],
     "compiler" : "https://github.com/p4lang/p4c"

@@ -2,8 +2,9 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// Writes two random values into the packet: one from [5, 5], which is
-// always 5, and one from [0x10, 0x1f]. Every packet is sent to port 1.
+// Writes four random values into the packet: one from [5, 5], which is always
+// 5, one from [0x10, 0x1f], and two whose bounds need more than 64 bits. Every
+// packet is sent to port 1.
 
 #include <core.p4>
 #include <bmv2/pna.p4>
@@ -17,6 +18,8 @@ header ethernet_t {
 header rnd_t {
     bit<16> fixed;
     bit<16> ranged;
+    bit<72> wide_fixed;
+    bit<72> wide_ranged;
 }
 
 struct headers_t {
@@ -43,10 +46,16 @@ control MainControlImpl(inout headers_t hdr,
                         inout pna_main_output_metadata_t ostd) {
     Random<bit<16>>(16w5, 16w5) rnd_fixed;
     Random<bit<16>>(16w0x10, 16w0x1f) rnd_ranged;
+    Random<bit<72>>(72w0x10000000000000000,
+                    72w0x10000000000000000) rnd_wide_fixed;
+    Random<bit<72>>(72w0x10000000000000000,
+                    72w0x27fffffffffffffff) rnd_wide_ranged;
 
     apply {
         hdr.rnd.fixed = rnd_fixed.read();
         hdr.rnd.ranged = rnd_ranged.read();
+        hdr.rnd.wide_fixed = rnd_wide_fixed.read();
+        hdr.rnd.wide_ranged = rnd_wide_ranged.read();
         send_to_port((PortId_t) 1);
     }
 }
