@@ -18,7 +18,7 @@ $(top_builddir)/src/bm_apps/libbmapps.la
 
 # Define unit tests
 common_source = main.cpp
-TESTS = test_parse_pna test_meter_counter_bounds test_hash
+TESTS = test_parse_pna test_meter_counter_bounds test_hash test_programs
 
 check_PROGRAMS = $(TESTS) test_all
 
@@ -26,11 +26,23 @@ check_PROGRAMS = $(TESTS) test_all
 test_parse_pna_SOURCES = $(common_source) test_parse_pna.cpp
 test_meter_counter_bounds_SOURCES = $(common_source) test_meter_counter_bounds.cpp
 test_hash_SOURCES = $(common_source) test_hash.cpp
+test_programs_SOURCES = $(common_source) test_programs.cpp
 
 test_all_SOURCES = $(common_source) \
 test_parse_pna.cpp \
 test_meter_counter_bounds.cpp \
-test_hash.cpp
+test_hash.cpp \
+test_programs.cpp
 
 EXTRA_DIST = \
-testdata/pna-demo-L2-one-table.json
+testdata/pna-demo-L2-one-table.json \
+testdata/pna-generic.p4 \
+testdata/pna-generic.json \
+testdata/pna-drop-packet.p4 \
+testdata/pna-drop-packet.json \
+testdata/pna-register.p4 \
+testdata/pna-register.json \
+testdata/pna-random.p4 \
+testdata/pna-random.json \
+testdata/pna-counter-meter.p4 \
+testdata/pna-counter-meter.json

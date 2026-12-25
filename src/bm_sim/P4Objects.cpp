@@ -2368,6 +2368,10 @@ P4Objects::reset_state() {
   for (const auto &e : register_arrays) {
     e.second->reset_state();
   }
+  for (const auto &e : extern_instances) {
+    auto lock = e.second->_unique_lock();
+    e.second->reset_state();
+  }
   learn_engine->reset_state();
   ageing_monitor->reset_state();
 }
