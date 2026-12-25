@@ -14,7 +14,9 @@
 #include <bm/bm_sim/packet.h>
 #include <bm/bm_sim/phv.h>
 #include <bm/bm_sim/phv_source.h>
+#include <bm/bm_sim/stateful.h>
 
+#include <memory>
 #include <string>
 
 using namespace bm;
@@ -197,3 +199,69 @@ TEST_F(AssignPrimitivesStackTest, AssignHeaderStack) {
 // no test for assign_union_stack for now: the action primitive is very similar
 // to assign_header_stack and the test would need to be quite verbose (8 header
 // instances, 4 unions, 2 union stacks)...
+
+// The primitives that the core implements and the targets register.
+class TargetPrimitivesTest : public CorePrimitivesTest {
+ protected:
+  static constexpr size_t kSize = 4;
+
+  HeaderType meta_type{"meta_t", 0};
+  std::unique_ptr<Packet> packet{nullptr};
+  RegisterArray regs{"regs", 0, kSize, 32};
+
+  void SetUp() override {
+    meta_type.push_back_field("value", 128);
+    phv_factory.push_back_header("meta", 0, meta_type, true);
+    CorePrimitivesTest::SetUp();
+    packet.reset(new Packet(Packet::make_new(phv_source.get())));
+  }
+
+  Field &value() { return packet->get_phv()->get_field(0, 0); }
+
+  // meta.value = regs[index]
+  void read(const Data &index) {
+    core::register_read primitive;
+    ActionFn fn("read", 0, 0);
+    fn.push_back_primitive(&primitive);
+    fn.parameter_push_back_field(0, 0);
+    fn.parameter_push_back_register_array(&regs);
+    fn.parameter_push_back_const(index);
+    ActionFnEntry entry(&fn);
+    entry(packet.get());
+  }
+
+  // regs[index] = v
+  void write(const Data &index, unsigned int v) {
+    core::register_write primitive;
+    ActionFn fn("write", 0, 0);
+    fn.push_back_primitive(&primitive);
+    fn.parameter_push_back_register_array(&regs);
+    fn.parameter_push_back_const(index);
+    fn.parameter_push_back_const(Data(v));
+    ActionFnEntry entry(&fn);
+    entry(packet.get());
+  }
+};
+
+TEST_F(TargetPrimitivesTest, RegisterInBounds) {
+  for (unsigned int i = 0; i < kSize; i++) write(Data(i), 0x10 + i);
+  for (unsigned int i = 0; i < kSize; i++) {
+    read(Data(i));
+    EXPECT_EQ(0x10 + i, value().get_uint());
+  }
+}
+
+TEST_F(TargetPrimitivesTest, RegisterOutOfBounds) {
+  for (unsigned int i = 0; i < kSize; i++) regs[i].set(0x10 + i);
+  // the low 32 bits of 0x100000000 and the low 64 bits of 0x10000000000000001
+  // are valid indexes
+  for (const Data &index : {Data(kSize), Data(-1), Data("0x100000000"),
+                            Data("0x10000000000000001")}) {
+    value().set(0xabcd);
+    read(index);
+    EXPECT_EQ(0xabcdu, value().get_uint()) << "index " << index;
+    write(index, 0x55);
+    for (unsigned int i = 0; i < kSize; i++)
+      EXPECT_EQ(0x10 + i, regs[i].get_uint()) << "index " << index;
+  }
+}

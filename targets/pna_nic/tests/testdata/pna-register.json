@@ -14,7 +14,7 @@
       "id" : 1,
       "fields" : [
         ["write", 8, false],
-        ["index", 8, false],
+        ["index", 72, false],
         ["value", 32, false]
       ]
     },
@@ -111,7 +111,15 @@
   "header_unions" : [],
   "header_union_stacks" : [],
   "field_lists" : [],
-  "errors" : [],
+  "errors" : [
+    ["NoError", 0],
+    ["PacketTooShort", 1],
+    ["NoMatch", 2],
+    ["StackOutOfBounds", 3],
+    ["HeaderTooShort", 4],
+    ["ParserTimeout", 5],
+    ["ParserInvalidArgument", 6]
+  ],
   "enums" : [
     {
       "name" : "PNA_MeterColor_t",
@@ -188,7 +196,7 @@
       "source_info" : {
         "filename" : "pna-register.p4",
         "line" : 48,
-        "column" : 33,
+        "column" : 34,
         "source_fragment" : "regs"
       },
       "size" : 4,
@@ -416,7 +424,7 @@
   "force_arith" : [],
   "extern_instances" : [],
   "field_aliases" : [],
-  "program" : "./pna-register.p4i",
+  "program" : "pna-register.p4",
   "__meta__" : {
     "version" : [2, 23],
     "compiler" : "https://github.com/p4lang/p4c"
