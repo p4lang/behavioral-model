@@ -96,6 +96,14 @@ struct register_write
   void operator ()(RegisterArray &dst, const Data &idx, const Data &src);
 };
 
+//! Sets \p dst to a random number between \p lo and \p hi, both included. The
+//! bounds can have any width. If \p lo is greater than \p hi, an error is
+//! logged and \p dst is left unchanged.
+struct modify_field_rng_uniform
+    : public ActionPrimitive<Data &, const Data &, const Data &> {
+  void operator ()(Data &dst, const Data &lo, const Data &hi);
+};
+
 }  // namespace core
 
 }  // namespace bm

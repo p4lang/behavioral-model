@@ -17,6 +17,7 @@
 #include <bm/bm_sim/stateful.h>
 
 #include <memory>
+#include <set>
 #include <string>
 
 using namespace bm;
@@ -210,7 +211,7 @@ class TargetPrimitivesTest : public CorePrimitivesTest {
   RegisterArray regs{"regs", 0, kSize, 32};
 
   void SetUp() override {
-    meta_type.push_back_field("value", 128);
+    meta_type.push_back_field("value", 256);
     phv_factory.push_back_header("meta", 0, meta_type, true);
     CorePrimitivesTest::SetUp();
     packet.reset(new Packet(Packet::make_new(phv_source.get())));
@@ -241,6 +242,18 @@ class TargetPrimitivesTest : public CorePrimitivesTest {
     ActionFnEntry entry(&fn);
     entry(packet.get());
   }
+
+  // meta.value = random number between lo and hi
+  void random(const Data &lo, const Data &hi) {
+    core::modify_field_rng_uniform primitive;
+    ActionFn fn("random", 0, 0);
+    fn.push_back_primitive(&primitive);
+    fn.parameter_push_back_field(0, 0);
+    fn.parameter_push_back_const(lo);
+    fn.parameter_push_back_const(hi);
+    ActionFnEntry entry(&fn);
+    entry(packet.get());
+  }
 };
 
 TEST_F(TargetPrimitivesTest, RegisterInBounds) {
@@ -264,4 +277,68 @@ TEST_F(TargetPrimitivesTest, RegisterOutOfBounds) {
     for (unsigned int i = 0; i < kSize; i++)
       EXPECT_EQ(0x10 + i, regs[i].get_uint()) << "index " << index;
   }
+}
+
+TEST_F(TargetPrimitivesTest, RandomSingleValue) {
+  for (const Data &v : {Data(0), Data(5), Data("0xffffffffffffffff"),
+                        Data("0x10000000000000000"),
+                        Data("0xfffffffffffffffffffffffffffffffe")}) {
+    value().set(0xabcd);
+    random(v, v);
+    EXPECT_EQ(v, value());
+  }
+}
+
+// Every value of a small range above 2^64 comes up.
+TEST_F(TargetPrimitivesTest, RandomSmallRange) {
+  const Data lo("0x10000000000000000"), hi("0x10000000000000003");
+  std::set<std::string> values;
+  for (int i = 0; i < 200; i++) {
+    random(lo, hi);
+    ASSERT_LE(lo, value());
+    ASSERT_GE(hi, value());
+    values.insert(value().get_string_repr());
+  }
+  EXPECT_EQ(4u, values.size());
+}
+
+// The range itself is wider than 64 bits.
+TEST_F(TargetPrimitivesTest, RandomWideRange) {
+  const Data lo("0x5"), hi("0x28000000000000000");
+  // the results come from the lower, middle and upper part of the range
+  const Data one("0x10000000000000000"), two("0x20000000000000000");
+  int parts[3] = {0, 0, 0};
+  for (int i = 0; i < 1000; i++) {
+    random(lo, hi);
+    ASSERT_LE(lo, value());
+    ASSERT_GE(hi, value());
+    parts[value() < one ? 0 : value() < two ? 1 : 2]++;
+  }
+  // expected: 400, 400 and 200
+  EXPECT_LT(250, parts[0]);
+  EXPECT_LT(250, parts[1]);
+  EXPECT_LT(80, parts[2]);
+}
+
+// The range is wider than 128 bits.
+TEST_F(TargetPrimitivesTest, RandomVeryWideRange) {
+  const Data lo("0x5"), hi("0x3ffffffffffffffffffffffffffffffff");
+  const Data two_128("0x100000000000000000000000000000000");
+  bool high = false;
+  for (int i = 0; i < 100; i++) {
+    random(lo, hi);
+    ASSERT_LE(lo, value());
+    ASSERT_GE(hi, value());
+    high = high || value() >= two_128;
+  }
+  EXPECT_TRUE(high);
+}
+
+TEST_F(TargetPrimitivesTest, RandomInvalidRange) {
+  value().set(0xabcd);
+  random(Data(6), Data(5));
+  EXPECT_EQ(0xabcdu, value().get_uint());
+  // the low 64 bits of the bounds are in order
+  random(Data("0x10000000000000000"), Data(5));
+  EXPECT_EQ(0xabcdu, value().get_uint());
 }

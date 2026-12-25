@@ -171,12 +171,16 @@ TEST_F(PNA_ProgramTest, Register) {
   }
 }
 
-// pna-random.p4: writes a Random value from [5, 5] and one from [0x10, 0x1f]
-// into the 4 bytes after the Ethernet header.
+// pna-random.p4: writes Random values into the 22 bytes after the Ethernet
+// header: 2 bytes from [5, 5], 2 from [0x10, 0x1f], 9 from [2^64, 2^64] and 9
+// from [2^64, 0x27fffffffffffffff].
 TEST_F(PNA_ProgramTest, Random) {
   ASSERT_NO_FATAL_FAILURE(start("pna-random.json"));
-  const std::string pkt = ethernet('\x00') + std::string(4, '\x00');
+  const std::string pkt = ethernet('\x00') + std::string(22, '\x00');
+  const std::string wide_lo = '\x01' + std::string(8, '\x00');
+  const std::string wide_hi = "\x02\x7f" + std::string(7, '\xff');
   std::set<int> values;
+  std::set<std::string> wide_values;
   for (int i = 0; i < 32; i++) {
     ASSERT_NO_FATAL_FAILURE(send(0, pkt));
     bm::port_t port;
@@ -189,9 +193,16 @@ TEST_F(PNA_ProgramTest, Random) {
     EXPECT_LE(0x10, ranged);
     EXPECT_GE(0x1f, ranged);
     values.insert(ranged);
+    EXPECT_EQ(wide_lo, data.substr(18, 9));
+    // strings of the same length compare like the unsigned numbers
+    const std::string wide = data.substr(27, 9);
+    EXPECT_LE(wide_lo, wide);
+    EXPECT_GE(wide_hi, wide);
+    wide_values.insert(wide);
   }
   // 32 draws from 16 values are all the same with a probability of 16^-31
   EXPECT_LT(1u, values.size());
+  EXPECT_LT(1u, wide_values.size());
 }
 
 // pna-counter-meter.p4: counts and meters each packet at the index in the low
