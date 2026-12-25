@@ -109,6 +109,10 @@ class PnaNic : public Switch {
                   const std::string &meter_name, size_t idx,
                   std::vector<Meter::rate_config_t> *configs) override;
 
+  MeterErrorCode
+  meter_reset_rates(cxt_id_t cxt_id,
+                    const std::string &meter_name, size_t idx) override;
+
  private:
   static packet_id_t packet_id;
 
