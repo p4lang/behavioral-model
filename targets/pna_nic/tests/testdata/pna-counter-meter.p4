@@ -7,13 +7,6 @@
 // and writes the color into the low byte of the Ethernet source address
 // (PNA_MeterColor_t: RED 0, GREEN 1, YELLOW 2). Every packet is sent to
 // port 1.
-//
-// p4c 1.2.5.19 stops with a compiler bug on the PNA Counter
-// (width_bits() of PNA_CounterType_t). pna-counter-meter.json was compiled
-// from this program without the two lines of counter c, and the counter was
-// then added by hand in the form p4c uses for the PSA Counter: an extern
-// instance of type Counter, a counter array, and a _Counter_count call
-// before the _Meter_execute call.
 
 #include <core.p4>
 #include <bmv2/pna.p4>

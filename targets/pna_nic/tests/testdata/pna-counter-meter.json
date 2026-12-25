@@ -42,6 +42,7 @@
       "id" : 4,
       "fields" : [
         ["tmp", 8, false],
+        ["tmp_0", 8, false],
         ["color_0", 32, false],
         ["pna_main_parser_input_metadata_t.recirculated", 1, false],
         ["pna_main_parser_input_metadata_t.input_port", 32, false],
@@ -97,7 +98,15 @@
   "header_unions" : [],
   "header_union_stacks" : [],
   "field_lists" : [],
-  "errors" : [],
+  "errors" : [
+    ["NoError", 0],
+    ["PacketTooShort", 1],
+    ["NoMatch", 2],
+    ["StackOutOfBounds", 3],
+    ["HeaderTooShort", 4],
+    ["ParserTimeout", 5],
+    ["ParserInvalidArgument", 6]
+  ],
   "enums" : [
     {
       "name" : "PNA_MeterColor_t",
@@ -148,7 +157,7 @@
       "id" : 0,
       "source_info" : {
         "filename" : "pna-counter-meter.p4",
-        "line" : 64,
+        "line" : 57,
         "column" : 8,
         "source_fragment" : "MainDeparserImpl"
       },
@@ -163,7 +172,7 @@
       "id" : 0,
       "source_info" : {
         "filename" : "pna-counter-meter.p4",
-        "line" : 47,
+        "line" : 40,
         "column" : 59,
         "source_fragment" : "c"
       },
@@ -176,7 +185,7 @@
   "learn_lists" : [],
   "actions" : [
     {
-      "name" : "pnacountermeter54",
+      "name" : "pnacountermeter47",
       "id" : 0,
       "runtime_data" : [],
       "primitives" : [
@@ -207,7 +216,7 @@
           ],
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 54,
+            "line" : 47,
             "column" : 12,
             "source_fragment" : "hdr.ethernet.src_addr[7:0] ="
           }
@@ -215,7 +224,7 @@
       ]
     },
     {
-      "name" : "pnacountermeter56",
+      "name" : "pnacountermeter49",
       "id" : 1,
       "runtime_data" : [],
       "primitives" : [
@@ -256,7 +265,7 @@
           ],
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 56,
+            "line" : 49,
             "column" : 12,
             "source_fragment" : "hdr.ethernet.src_addr[7:0] = 1"
           }
@@ -264,7 +273,7 @@
       ]
     },
     {
-      "name" : "pnacountermeter58",
+      "name" : "pnacountermeter51",
       "id" : 2,
       "runtime_data" : [],
       "primitives" : [
@@ -305,7 +314,7 @@
           ],
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 58,
+            "line" : 51,
             "column" : 12,
             "source_fragment" : "hdr.ethernet.src_addr[7:0] = 2"
           }
@@ -313,7 +322,7 @@
       ]
     },
     {
-      "name" : "pnacountermeter52",
+      "name" : "pnacountermeter44",
       "id" : 3,
       "runtime_data" : [],
       "primitives" : [
@@ -344,8 +353,8 @@
           ],
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 52,
-            "column" : 43,
+            "line" : 44,
+            "column" : 16,
             "source_fragment" : "hdr.ethernet.dst_addr[7:0]"
           }
         },
@@ -363,9 +372,41 @@
           ],
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 51,
+            "line" : 44,
             "column" : 8,
             "source_fragment" : "c.count(hdr.ethernet.dst_addr[7:0])"
+          }
+        },
+        {
+          "op" : "assign",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["scalars", "tmp_0"]
+            },
+            {
+              "type" : "expression",
+              "value" : {
+                "type" : "expression",
+                "value" : {
+                  "op" : "&",
+                  "left" : {
+                    "type" : "field",
+                    "value" : ["ethernet", "dst_addr"]
+                  },
+                  "right" : {
+                    "type" : "hexstr",
+                    "value" : "0xff"
+                  }
+                }
+              }
+            }
+          ],
+          "source_info" : {
+            "filename" : "pna-counter-meter.p4",
+            "line" : 45,
+            "column" : 43,
+            "source_fragment" : "hdr.ethernet.dst_addr[7:0]"
           }
         },
         {
@@ -377,7 +418,7 @@
             },
             {
               "type" : "field",
-              "value" : ["scalars", "tmp"]
+              "value" : ["scalars", "tmp_0"]
             },
             {
               "type" : "field",
@@ -386,7 +427,7 @@
           ],
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 52,
+            "line" : 45,
             "column" : 33,
             "source_fragment" : "m.execute(hdr.ethernet.dst_addr[7:0])"
           }
@@ -394,7 +435,7 @@
       ]
     },
     {
-      "name" : "pnacountermeter60",
+      "name" : "pnacountermeter53",
       "id" : 4,
       "runtime_data" : [],
       "primitives" : [
@@ -402,7 +443,7 @@
           "op" : "send_to_port",
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 60,
+            "line" : 53,
             "column" : 8,
             "source_fragment" : "send_to_port((PortId_t) 1)"
           },
@@ -422,20 +463,20 @@
       "id" : 0,
       "source_info" : {
         "filename" : "pna-counter-meter.p4",
-        "line" : 43,
+        "line" : 36,
         "column" : 8,
         "source_fragment" : "MainControlImpl"
       },
-      "init_table" : "tbl_pnacountermeter52",
+      "init_table" : "tbl_pnacountermeter44",
       "tables" : [
         {
-          "name" : "tbl_pnacountermeter52",
+          "name" : "tbl_pnacountermeter44",
           "id" : 0,
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 52,
-            "column" : 25,
-            "source_fragment" : "color"
+            "line" : 44,
+            "column" : 8,
+            "source_fragment" : "c.count(hdr.ethernet.dst_addr[7:0]); ..."
           },
           "key" : [],
           "match_type" : "exact",
@@ -445,10 +486,10 @@
           "support_timeout" : false,
           "direct_meters" : null,
           "action_ids" : [3],
-          "actions" : ["pnacountermeter52"],
+          "actions" : ["pnacountermeter44"],
           "base_default_next" : "node_3",
           "next_tables" : {
-            "pnacountermeter52" : "node_3"
+            "pnacountermeter44" : "node_3"
           },
           "default_entry" : {
             "action_id" : 3,
@@ -458,11 +499,11 @@
           }
         },
         {
-          "name" : "tbl_pnacountermeter54",
+          "name" : "tbl_pnacountermeter47",
           "id" : 1,
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 54,
+            "line" : 47,
             "column" : 39,
             "source_fragment" : "="
           },
@@ -474,10 +515,10 @@
           "support_timeout" : false,
           "direct_meters" : null,
           "action_ids" : [0],
-          "actions" : ["pnacountermeter54"],
-          "base_default_next" : "tbl_pnacountermeter60",
+          "actions" : ["pnacountermeter47"],
+          "base_default_next" : "tbl_pnacountermeter53",
           "next_tables" : {
-            "pnacountermeter54" : "tbl_pnacountermeter60"
+            "pnacountermeter47" : "tbl_pnacountermeter53"
           },
           "default_entry" : {
             "action_id" : 0,
@@ -487,11 +528,11 @@
           }
         },
         {
-          "name" : "tbl_pnacountermeter56",
+          "name" : "tbl_pnacountermeter49",
           "id" : 2,
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 56,
+            "line" : 49,
             "column" : 39,
             "source_fragment" : "="
           },
@@ -503,10 +544,10 @@
           "support_timeout" : false,
           "direct_meters" : null,
           "action_ids" : [1],
-          "actions" : ["pnacountermeter56"],
-          "base_default_next" : "tbl_pnacountermeter60",
+          "actions" : ["pnacountermeter49"],
+          "base_default_next" : "tbl_pnacountermeter53",
           "next_tables" : {
-            "pnacountermeter56" : "tbl_pnacountermeter60"
+            "pnacountermeter49" : "tbl_pnacountermeter53"
           },
           "default_entry" : {
             "action_id" : 1,
@@ -516,11 +557,11 @@
           }
         },
         {
-          "name" : "tbl_pnacountermeter58",
+          "name" : "tbl_pnacountermeter51",
           "id" : 3,
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 58,
+            "line" : 51,
             "column" : 39,
             "source_fragment" : "="
           },
@@ -532,10 +573,10 @@
           "support_timeout" : false,
           "direct_meters" : null,
           "action_ids" : [2],
-          "actions" : ["pnacountermeter58"],
-          "base_default_next" : "tbl_pnacountermeter60",
+          "actions" : ["pnacountermeter51"],
+          "base_default_next" : "tbl_pnacountermeter53",
           "next_tables" : {
-            "pnacountermeter58" : "tbl_pnacountermeter60"
+            "pnacountermeter51" : "tbl_pnacountermeter53"
           },
           "default_entry" : {
             "action_id" : 2,
@@ -545,11 +586,11 @@
           }
         },
         {
-          "name" : "tbl_pnacountermeter60",
+          "name" : "tbl_pnacountermeter53",
           "id" : 4,
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 60,
+            "line" : 53,
             "column" : 8,
             "source_fragment" : "send_to_port((PortId_t) 1)"
           },
@@ -561,10 +602,10 @@
           "support_timeout" : false,
           "direct_meters" : null,
           "action_ids" : [4],
-          "actions" : ["pnacountermeter60"],
+          "actions" : ["pnacountermeter53"],
           "base_default_next" : null,
           "next_tables" : {
-            "pnacountermeter60" : null
+            "pnacountermeter53" : null
           },
           "default_entry" : {
             "action_id" : 4,
@@ -581,7 +622,7 @@
           "id" : 0,
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 53,
+            "line" : 46,
             "column" : 12,
             "source_fragment" : "color == PNA_MeterColor_t.RED"
           },
@@ -599,7 +640,7 @@
               }
             }
           },
-          "true_next" : "tbl_pnacountermeter54",
+          "true_next" : "tbl_pnacountermeter47",
           "false_next" : "node_5"
         },
         {
@@ -607,7 +648,7 @@
           "id" : 1,
           "source_info" : {
             "filename" : "pna-counter-meter.p4",
-            "line" : 55,
+            "line" : 48,
             "column" : 19,
             "source_fragment" : "color == PNA_MeterColor_t.GREEN"
           },
@@ -625,8 +666,8 @@
               }
             }
           },
-          "true_next" : "tbl_pnacountermeter56",
-          "false_next" : "tbl_pnacountermeter58"
+          "true_next" : "tbl_pnacountermeter49",
+          "false_next" : "tbl_pnacountermeter51"
         }
       ]
     }
@@ -635,12 +676,35 @@
   "force_arith" : [],
   "extern_instances" : [
     {
-      "name" : "MainControlImpl.m",
+      "name" : "MainControlImpl.c",
       "id" : 0,
+      "type" : "Counter",
+      "source_info" : {
+        "filename" : "pna-counter-meter.p4",
+        "line" : 40,
+        "column" : 59,
+        "source_fragment" : "c"
+      },
+      "attribute_values" : [
+        {
+          "name" : "n_counters",
+          "type" : "hexstr",
+          "value" : "0x00000004"
+        },
+        {
+          "name" : "type",
+          "type" : "hexstr",
+          "value" : "0x1"
+        }
+      ]
+    },
+    {
+      "name" : "MainControlImpl.m",
+      "id" : 1,
       "type" : "Meter",
       "source_info" : {
         "filename" : "pna-counter-meter.p4",
-        "line" : 48,
+        "line" : 41,
         "column" : 46,
         "source_fragment" : "m"
       },
@@ -666,33 +730,10 @@
           "value" : "packets"
         }
       ]
-    },
-    {
-      "name" : "MainControlImpl.c",
-      "id" : 1,
-      "type" : "Counter",
-      "source_info" : {
-        "filename" : "pna-counter-meter.p4",
-        "line" : 47,
-        "column" : 59,
-        "source_fragment" : "c"
-      },
-      "attribute_values" : [
-        {
-          "name" : "n_counters",
-          "type" : "hexstr",
-          "value" : "0x00000004"
-        },
-        {
-          "name" : "type",
-          "type" : "hexstr",
-          "value" : "0x1"
-        }
-      ]
     }
   ],
   "field_aliases" : [],
-  "program" : "./pna-counter-meter.p4i",
+  "program" : "pna-counter-meter.p4",
   "__meta__" : {
     "version" : [2, 23],
     "compiler" : "https://github.com/p4lang/p4c"

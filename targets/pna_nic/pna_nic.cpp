@@ -283,7 +283,8 @@ PnaNic::main_thread() {
     parser->parse(packet.get());
 
     // pass relevant values from main parser
-    if (phv->has_field("pna_main_input_metadata.recirculated")) {
+    if (phv->has_field("pna_main_input_metadata.recirculated") &&
+        phv->has_field("pna_main_parser_input_metadata.recirculated")) {
       phv->get_field("pna_main_input_metadata.recirculated").set(
           phv->get_field("pna_main_parser_input_metadata.recirculated"));
     }
