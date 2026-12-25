@@ -2387,6 +2387,16 @@ P4Objects::serialize(std::ostream *out) const {
 
 void
 P4Objects::deserialize(std::istream *in) {
+  // the dump replaces this state instead of merging into whatever is live
+  for (const auto &e : match_action_tables_map) {
+    e.second->get_match_table()->reset_state();
+  }
+  for (const auto &e : action_profiles_map) {
+    e.second->reset_state();
+  }
+  for (const auto &e : meter_arrays) {
+    e.second->reset_state();
+  }
   for (const auto &e : match_action_tables_map) {
     e.second->get_match_table()->deserialize(in, *this);
   }

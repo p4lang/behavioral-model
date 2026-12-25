@@ -817,6 +817,9 @@ class SwitchWContexts : public DevMgr, public RuntimeInterface {
   RuntimeInterface::ErrorCode
   serialize(std::ostream *out) override;
 
+  int
+  deserialize_state(std::istream *in) override;
+
   RuntimeInterface::ErrorCode
   load_new_config(const std::string &new_config) override;
 
@@ -887,10 +890,12 @@ class SwitchWContexts : public DevMgr, public RuntimeInterface {
     lookup_factory = new_factory;
   }
 
-  int deserialize(std::istream *in);
   int deserialize_from_file(const std::string &state_dump_path);
 
  private:
+  // serialize() without taking config_mutex; caller must already hold it
+  ErrorCode serialize_(std::ostream *out);
+
   int init_objects(std::istream *is, device_id_t dev_id,
                    std::shared_ptr<TransportIface> transport);
 

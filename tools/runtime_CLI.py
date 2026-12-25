@@ -2565,8 +2565,30 @@ class RuntimeAPI(cmd.Cmd):
         self.exactly_n_args(args, 1)
         filename = args[0]
         state = self.client.bm_serialize_state()
-        with open(filename, 'w') as f:
-            f.write(state)
+        try:
+            with open(filename, 'wb') as f:
+                f.write(state)
+        except OSError as e:
+            raise UIn_Error("could not write '%s': %s" % (filename, e.strerror or e))
+
+    @handle_bad_input
+    def do_deserialize_state(self, line):
+        "Replace the current state with a dump taken by serialize_state: deserialize_state <file>"
+        args = line.split()
+        self.exactly_n_args(args, 1)
+        try:
+            with open(args[0], 'rb') as f:
+                state = f.read()
+        except OSError as e:
+            raise UIn_Error("could not read '%s': %s" % (args[0], e.strerror or e))
+        rc = self.client.bm_deserialize_state(state)
+        if rc != 0:
+            errors = {
+                1: "state dump has an incompatible version",
+                2: "state dump was taken under a different P4 config",
+                3: "state dump is truncated or corrupt",
+            }
+            raise UIn_Error(errors.get(rc, "could not restore state (error %d)" % rc))
 
     def set_crc_parameters_common(self, line, crc_width=16):
         conversion_fn = {16: hex_to_i16, 32: hex_to_i32}[crc_width]
