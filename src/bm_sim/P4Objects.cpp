@@ -2215,7 +2215,6 @@ P4Objects::init_objects(std::istream *is,
                         const std::set<header_field_pair> &required_fields,
                         const ForceArith &arith_objects) {
   Json::Value cfg_root;
-  (*is) >> cfg_root;
 
   if (!notifications_transport) {
     this->notifications_transport = std::shared_ptr<TransportIface>(
@@ -2227,6 +2226,12 @@ P4Objects::init_objects(std::istream *is,
   InitState init_state;
 
   try {
+    Json::CharReaderBuilder reader_builder;
+    std::string errs;
+    if (!Json::parseFromStream(reader_builder, *is, &cfg_root, &errs)) {
+      throw json_exception(EFormat() << "Error parsing JSON input:\n" << errs);
+    }
+
     check_json_version(cfg_root);
 
     init_enums(cfg_root);

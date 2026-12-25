@@ -991,6 +991,25 @@ TEST(P4Objects, ParserShift) {
   }
 }
 
+TEST(P4Objects, InvalidJSONSyntax) {
+  // an empty file, a truncated JSON file and a non-JSON file (e.g. the P4
+  // source instead of the compiled JSON) must be rejected with an error
+  // message, not crash the process
+  const std::vector<std::string> inputs = {
+    "",
+    "{\"header_types\":[{\"name\":",
+    "header ethernet_t { bit<48> dstAddr; }",
+  };
+  for (const auto &input : inputs) {
+    std::istringstream is(input);
+    std::stringstream os;
+    P4Objects objects(os);
+    LookupStructureFactory factory;
+    ASSERT_NE(0, objects.init_objects(&is, &factory));
+    EXPECT_NE(std::string::npos, os.str().find("Error parsing JSON input"));
+  }
+}
+
 TEST(P4Objects, ParserExtractVL) {
   std::stringstream is;
   is << "{\"header_types\":[{\"name\":\"h_t\",\"id\":0,\"fields\":"

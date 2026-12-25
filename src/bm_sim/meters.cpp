@@ -13,6 +13,8 @@
 #include <bm/bm_sim/packet.h>
 
 #include <algorithm>
+#include <istream>
+#include <ostream>
 #include <vector>
 #include <string>
 
@@ -78,6 +80,10 @@ Meter::execute(const Packet &pkt, color_t pre_color, clock::time_point now) {
     size_t new_tokens = tokens_since_init - rate.tokens_last;
     rate.tokens_last = tokens_since_init;
     rate.tokens = std::min(rate.tokens + new_tokens, rate.burst_size);
+
+    // As in the color-aware mode of RFC 2698, a packet that already has this
+    // color or a higher one takes no tokens from this bucket.
+    if (rate.color <= pre_color) continue;
 
     size_t input = (type == MeterType::PACKETS) ? 1u : pkt.get_ingress_length();
 
