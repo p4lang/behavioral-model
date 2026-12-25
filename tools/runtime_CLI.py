@@ -464,6 +464,28 @@ class UIn_BadMacError(UIn_Error):
         pass
 
 
+def load_json_extern_meters(json_):
+    """Architecture specific code for load_json_config(): in the JSON for PSA
+    and PNA, a Meter is an extern instance and not a meter array."""
+    for j_meter in json_.get("extern_instances", []):
+        if j_meter["type"] != "Meter":
+            continue
+        meter_array = MeterArray(j_meter["name"], j_meter["id"])
+        for attr in j_meter.get("attribute_values", []):
+            name = attr["name"]
+            value = attr["value"]
+            if name == "is_direct":
+                # the value can also be a hexadecimal string, "0x00" is not direct
+                meter_array.is_direct = value == True
+            # TODO set meter_array.binding for direct_meter
+            elif name == "n_meters":
+                meter_array.size = value
+            elif name == "type":
+                meter_array.type_ = value
+            elif name == "rate_count":
+                meter_array.rate_count = value
+
+
 def ipv4Addr_to_bytes(addr):
     if not '.' in addr:
         raise CLI_FormatExploreError()
