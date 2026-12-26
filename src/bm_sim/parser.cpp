@@ -19,6 +19,7 @@
 #include <bm/bm_sim/actions.h>
 #include <bm/bm_sim/checksums.h>
 #include <bm/bm_sim/core/primitives.h>
+#include <bm/spdlog/fmt/ostr.h>
 
 #include <string>
 #include <vector>
@@ -62,7 +63,7 @@ ParserOpSet<field_t>::operator()(Packet *pkt, const char *data,
     "Parser set: setting field '{}' from field '{}' ({})",
     phv->get_field_name(dst.header, dst.offset),
     phv->get_field_name(src.header, src.offset),
-    f_dst);
+    fmt::streamed(f_dst));
 }
 
 template<>
@@ -74,7 +75,8 @@ ParserOpSet<Data>::operator()(Packet *pkt, const char *data,
   auto &f_dst = phv->get_field(dst.header, dst.offset);
   core::assign()(f_dst, src);
   BMLOG_DEBUG_PKT(*pkt, "Parser set: setting field '{}' to {}",
-                  phv->get_field_name(dst.header, dst.offset), f_dst);
+                  phv->get_field_name(dst.header, dst.offset),
+                  fmt::streamed(f_dst));
 }
 
 template<>
@@ -107,7 +109,7 @@ ParserOpSet<ParserLookAhead>::operator()(Packet *pkt, const char *data,
     *pkt,
     "Parser set: setting field '{}' from lookahead ({}, {}), new value is {}",
     phv->get_field_name(dst.header, dst.offset), src.bit_offset, src.bitwidth,
-    f_dst);
+    fmt::streamed(f_dst));
 }
 
 template<>
@@ -121,7 +123,7 @@ ParserOpSet<ArithExpression>::operator()(Packet *pkt, const char *data,
   BMLOG_DEBUG_PKT(
     *pkt,
     "Parser set: setting field '{}' from expression, new value is {}",
-    phv->get_field_name(dst.header, dst.offset), f_dst);
+    phv->get_field_name(dst.header, dst.offset), fmt::streamed(f_dst));
 }
 
 ParseSwitchKeyBuilder::Entry

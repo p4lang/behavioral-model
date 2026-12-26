@@ -1,6 +1,13 @@
 version = 1
 
 [[annotations]]
-path = ["testdata/table_modify.in", "testdata/table_modify.out"]
+path = [
+    "testdata/set_toeplitz_hash_key.in",
+    "testdata/set_toeplitz_hash_key.out",
+    "testdata/bad_values.in",
+    "testdata/bad_values.out",
+    "testdata/table_modify.in",
+    "testdata/table_modify.out",
+]
 SPDX-FileCopyrightText = "2026 The P4 Language Consortium"
 SPDX-License-Identifier = "Apache-2.0"

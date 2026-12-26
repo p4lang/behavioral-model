@@ -16,6 +16,7 @@
 #include <bm/bm_sim/packet.h>
 #include <bm/bm_sim/phv.h>
 #include <bm/bm_sim/logger.h>
+#include <bm/spdlog/fmt/ostr.h>
 
 #include <random>
 #include <thread>
@@ -323,7 +324,7 @@ class register_read
     dst.set(src[i]);
     BMLOG_TRACE_PKT(get_packet(),
                     "Read register '{}' at index {} read value {}",
-                    src.get_name(), i, src[i]);
+                    src.get_name(), i, fmt::streamed(src[i]));
   }
 };
 
@@ -346,7 +347,7 @@ class register_write
     dst[i].set(src);
     BMLOG_TRACE_PKT(get_packet(),
                     "Wrote register '{}' at index {} with value {}",
-                    dst.get_name(), i, dst[i]);
+                    dst.get_name(), i, fmt::streamed(dst[i]));
   }
 };
 

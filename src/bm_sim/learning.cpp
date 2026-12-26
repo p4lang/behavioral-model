@@ -438,7 +438,7 @@ LearnEngine::LearnList::buffer_transmit() {
   msg_hdr.num_samples = static_cast<unsigned int>(num_samples_to_send);
 
   BMLOG_TRACE("Sending learning notification for list id {} (buffer id {})",
-              msg_hdr.list_id, msg_hdr.buffer_id);
+              int{msg_hdr.list_id}, uint64_t{msg_hdr.buffer_id});
 
   if (learn_mode == LearnMode::WRITER) {
     // do not forget the -1 !!!

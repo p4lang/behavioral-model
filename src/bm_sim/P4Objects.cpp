@@ -2215,7 +2215,6 @@ P4Objects::init_objects(std::istream *is,
                         const std::set<header_field_pair> &required_fields,
                         const ForceArith &arith_objects) {
   Json::Value cfg_root;
-  (*is) >> cfg_root;
 
   if (!notifications_transport) {
     this->notifications_transport = std::shared_ptr<TransportIface>(
@@ -2227,6 +2226,12 @@ P4Objects::init_objects(std::istream *is,
   InitState init_state;
 
   try {
+    Json::CharReaderBuilder reader_builder;
+    std::string errs;
+    if (!Json::parseFromStream(reader_builder, *is, &cfg_root, &errs)) {
+      throw json_exception(EFormat() << "Error parsing JSON input:\n" << errs);
+    }
+
     check_json_version(cfg_root);
 
     init_enums(cfg_root);
@@ -2681,6 +2686,12 @@ Pipeline *
 P4Objects::get_pipeline_rt(const std::string &name) const {
   auto it = pipelines_map.find(name);
   return (it != pipelines_map.end()) ? it->second.get() : nullptr;
+}
+
+NamedCalculation *
+P4Objects::get_named_calculation_rt(const std::string &name) const {
+  auto it = calculations.find(name);
+  return (it != calculations.end()) ? it->second.get() : nullptr;
 }
 
 ExternType *
