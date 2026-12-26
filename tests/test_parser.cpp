@@ -10,6 +10,7 @@
 
 #include <bm/bm_sim/P4Objects.h>
 #include <bm/bm_sim/actions.h>
+#include <bm/bm_sim/core/primitives.h>
 #include <bm/bm_sim/deparser.h>
 #include <bm/bm_sim/packet.h>
 #include <bm/bm_sim/parser.h>
@@ -25,6 +26,8 @@
 #include <thread>
 #include <utility>  // for std::pair
 #include <vector>
+
+#include "register_lock_test.h"
 
 using namespace bm;
 
@@ -1722,12 +1725,6 @@ struct ParserTestSetField : public ActionPrimitive<Field &, const Data &> {
 
 REGISTER_PRIMITIVE(ParserTestSetField);
 
-struct ParserTestSetRegister : public ActionPrimitive<Data &, const Data &> {
-  void operator ()(Data &dst, const Data &src) override {
-    dst.set(src);
-  }
-};
-
 TEST_F(ParserMethodCallTest, SetField) {
   ActionFn action_fn("test_action", 0, 0);
   ParserTestSetField primitive;
@@ -1747,10 +1744,11 @@ TEST_F(ParserMethodCallTest, SetField) {
 }
 
 TEST_F(ParserMethodCallTest, RegisterWrite) {
+  RegisterLockProbeResult register_probe;
   RegisterArray register_array("register_test", 0, 128u, 32u);
   constexpr unsigned int register_idx = 7;
   constexpr unsigned int expected_value = 0x12345678u;
-  ParserTestSetRegister primitive;
+  core::assign primitive;
   ActionFn action_fn("register_write", 0, 0);
   action_fn.push_back_primitive(&primitive);
   action_fn.parameter_push_back_register_ref(&register_array, register_idx);
@@ -1759,7 +1757,12 @@ TEST_F(ParserMethodCallTest, RegisterWrite) {
 
   register_array.at(0).set(0xdecafbadU);
   auto pkt = get_pkt();
+  check_on_write(register_array, register_array, &register_probe);
   parse_and_check_no_error(&pkt);
+
+  EXPECT_TRUE(register_probe.write_seen);
+  EXPECT_FALSE(register_probe.mutex_available)
+      << "Parser state did not hold register lock";
 
   EXPECT_EQ(expected_value, register_array.at(register_idx).get_uint());
   EXPECT_EQ(0xdecafbadU, register_array.at(0).get_uint());

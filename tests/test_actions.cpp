@@ -22,6 +22,8 @@
 #include <cassert>
 #include <string>
 
+#include "register_lock_test.h"
+
 using namespace bm;
 
 // some primitive definitions for testing
@@ -478,6 +480,7 @@ TEST_F(ActionsTest, SetRegisterGen) {
 }
 
 TEST_F(ActionsTest, RegisterIndexExpressionReadsRegister) {
+  RegisterLockProbeResult source_probe, destination_probe;
   RegisterArray source("source", 0, 8u, 16);
   RegisterArray destination("destination", 1, 8u, 16);
 
@@ -498,11 +501,52 @@ TEST_F(ActionsTest, RegisterIndexExpressionReadsRegister) {
   destination.at(2).set(0x22);
   destination.at(3).set(0x33);
 
+  check_on_write(destination, source, &source_probe);
+  check_on_write(destination, destination, &destination_probe);
   testActionFnEntry(pkt.get());
+
+  EXPECT_TRUE(source_probe.write_seen);
+  EXPECT_FALSE(source_probe.mutex_available)
+      << "Action did not hold source register lock";
+  EXPECT_TRUE(destination_probe.write_seen);
+  EXPECT_FALSE(destination_probe.mutex_available)
+      << "Action did not hold destination register lock";
 
   EXPECT_EQ(0x11u, destination.at(1).get_uint());
   EXPECT_EQ(0xabu, destination.at(2).get_uint());
   EXPECT_EQ(0x33u, destination.at(3).get_uint());
+}
+
+TEST_F(ActionsTest, DirectRegisterWriteLocksSourceAndDestination) {
+  RegisterLockProbeResult source_probe, destination_probe;
+  RegisterArray source("source", 0, 8u, 16);
+  RegisterArray destination("destination", 1, 8u, 16);
+  constexpr unsigned int destination_idx = 2;
+  constexpr unsigned int expected_value = 0xabu;
+  source.at(0).set(destination_idx);
+
+  auto primitive =
+      ActionOpcodesMap::get_instance()->get_primitive("register_write");
+  ASSERT_NE(nullptr, primitive);
+  ActionFn action_fn("register_write", 0, 0);
+  action_fn.push_back_primitive(primitive.get());
+  action_fn.parameter_push_back_register_array(&destination);
+  action_fn.parameter_push_back_register_ref(&source, 0);
+  action_fn.parameter_push_back_const(Data(expected_value));
+  ActionFnEntry action_entry(&action_fn);
+
+  check_on_write(destination, source, &source_probe);
+  check_on_write(destination, destination, &destination_probe);
+  action_entry(pkt.get());
+
+  EXPECT_TRUE(source_probe.write_seen);
+  EXPECT_FALSE(source_probe.mutex_available)
+      << "Direct action did not hold source register lock";
+  EXPECT_TRUE(destination_probe.write_seen);
+  EXPECT_FALSE(destination_probe.mutex_available)
+      << "Direct action did not hold destination register lock";
+
+  EXPECT_EQ(expected_value, destination.at(destination_idx).get_uint());
 }
 
 TEST_F(ActionsTest, CopyHeader) {
