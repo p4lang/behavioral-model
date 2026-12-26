@@ -15,6 +15,7 @@
 #ifndef BM_BM_SIM_PARSER_H_
 #define BM_BM_SIM_PARSER_H_
 
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -136,12 +137,13 @@ class ParseVSetIface {
   enum ErrorCode {
     SUCCESS = 0,
     INVALID_PARSE_VSET_NAME,
-    ERROR
+    ERROR,
+    PARSE_VSET_FULL
   };
 
   virtual ~ParseVSetIface() { }
 
-  virtual void add(const ByteContainer &v) = 0;
+  virtual ErrorCode add(const ByteContainer &v) = 0;
 
   virtual void remove(const ByteContainer &v) = 0;
 
@@ -166,11 +168,13 @@ class ParseVSet : public NamedP4Object, public ParseVSetIface {
   using ErrorCode = ParseVSetIface::ErrorCode;
 
   ParseVSet(const std::string &name, p4object_id_t id,
-            size_t compressed_bitwidth);
+            size_t compressed_bitwidth,
+            size_t max_size = std::numeric_limits<size_t>::max());
 
   ~ParseVSet();
 
-  void add(const ByteContainer &v) override;
+  // returns PARSE_VSET_FULL if v is a new value and the set is full
+  ErrorCode add(const ByteContainer &v) override;
 
   void remove(const ByteContainer &v) override;
 
@@ -188,6 +192,7 @@ class ParseVSet : public NamedP4Object, public ParseVSetIface {
   void add_shadow(ParseVSetIface *shadow);
 
   size_t compressed_bitwidth;
+  size_t max_size;
   // if no mutex we can have inconsistent results accross shadow copies (some
   // have a value, others don't. This mutex is never requested by the dataplane
   // (each shadow has its own).

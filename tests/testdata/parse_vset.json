@@ -271,7 +271,8 @@
         {
             "name": "pv1",
             "id": 0,
-            "compressed_bitwidth": 16
+            "compressed_bitwidth": 16,
+            "max_size": 1
         },
         {
             "name": "pv2",
