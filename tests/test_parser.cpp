@@ -10,6 +10,7 @@
 
 #include <bm/bm_sim/P4Objects.h>
 #include <bm/bm_sim/actions.h>
+#include <bm/bm_sim/core/primitives.h>
 #include <bm/bm_sim/deparser.h>
 #include <bm/bm_sim/packet.h>
 #include <bm/bm_sim/parser.h>
@@ -25,6 +26,8 @@
 #include <thread>
 #include <utility>  // for std::pair
 #include <vector>
+
+#include "register_lock_test.h"
 
 using namespace bm;
 
@@ -1740,35 +1743,29 @@ TEST_F(ParserMethodCallTest, SetField) {
   ASSERT_EQ(value, f.get<decltype(value)>());
 }
 
-TEST_F(ParserMethodCallTest, RegisterSync) {
+TEST_F(ParserMethodCallTest, RegisterWrite) {
+  RegisterLockProbeResult register_probe;
   RegisterArray register_array("register_test", 0, 128u, 32u);
-  ActionFn action_fn("test_action", 0, 0);
-  auto primitive_spin = ActionOpcodesMap::get_instance()->get_primitive(
-      "RegisterSpin");
-  constexpr unsigned int msecs_to_sleep(1000u);
-  action_fn.push_back_primitive(primitive_spin.get());
-  action_fn.parameter_push_back_register_array(&register_array);
-  action_fn.parameter_push_back_const(Data(msecs_to_sleep));
+  constexpr unsigned int register_idx = 7;
+  constexpr unsigned int expected_value = 0x12345678u;
+  core::assign primitive;
+  ActionFn action_fn("register_write", 0, 0);
+  action_fn.push_back_primitive(&primitive);
+  action_fn.parameter_push_back_register_ref(&register_array, register_idx);
+  action_fn.parameter_push_back_const(Data(expected_value));
   parse_state.add_method_call(&action_fn);
+
+  register_array.at(0).set(0xdecafbadU);
   auto pkt = get_pkt();
-  ActionFnEntry testActionFnEntry(&action_fn);
+  check_on_write(register_array, register_array, &register_probe);
+  parse_and_check_no_error(&pkt);
 
-  using clock = std::chrono::system_clock;
-  clock::time_point start = clock::now();
+  EXPECT_TRUE(register_probe.write_seen);
+  EXPECT_FALSE(register_probe.mutex_available)
+      << "Parser state did not hold register lock";
 
-  // access same register through parser method call and direct action call,
-  // check that the 2 calls are executing sequentially
-  std::thread t([this, &pkt]() { this->parse_and_check_no_error(&pkt); });
-  testActionFnEntry(&pkt);
-  t.join();
-
-  clock::time_point end = clock::now();
-
-  constexpr unsigned int expected_timedelta = msecs_to_sleep * 2;
-  auto timedelta = std::chrono::duration_cast<std::chrono::milliseconds>(
-      end - start).count();
-  ASSERT_LT(expected_timedelta * 0.95, timedelta);
-  ASSERT_GT(expected_timedelta * 1.2, timedelta);
+  EXPECT_EQ(expected_value, register_array.at(register_idx).get_uint());
+  EXPECT_EQ(0xdecafbadU, register_array.at(0).get_uint());
 }
 
 class ParserShiftTest : public ParserTestGeneric {
