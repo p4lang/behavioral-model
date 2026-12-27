@@ -167,6 +167,28 @@ class SimpleSwitchHandler : virtual public SimpleSwitchIf {
     return switch_->set_all_egress_queue_rates(static_cast<uint64_t>(rate_pps));
   }
 
+  int32_t set_egress_port_rate(const int32_t port_num,
+                               const int64_t rate_bps) {
+    bm::Logger::get()->trace("set_egress_port_rate");
+    if (port_num < 0 || rate_bps < 0) {
+      bm::Logger::get()->error(
+          "Invalid negative argument for set_egress_port_rate");
+      return -1;
+    }
+    return switch_->set_egress_port_rate(static_cast<size_t>(port_num),
+                                         static_cast<uint64_t>(rate_bps));
+  }
+
+  int32_t set_all_egress_port_rates(const int64_t rate_bps) {
+    bm::Logger::get()->trace("set_all_egress_port_rates");
+    if (rate_bps < 0) {
+      bm::Logger::get()->error(
+          "Invalid negative argument for set_all_egress_port_rates");
+      return -1;
+    }
+    return switch_->set_all_egress_port_rates(static_cast<uint64_t>(rate_bps));
+  }
+
   int64_t get_time_elapsed_us() {
     bm::Logger::get()->trace("get_time_elapsed_us");
     // cast from unsigned to signed

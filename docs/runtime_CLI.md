@@ -502,6 +502,17 @@ TODO: set_crc32_parameters
 TODO: shell
 ```
 
+### set_port_rate [simple_switch_CLI only]
+```
+RuntimeCmd: help set_port_rate
+Set bit rate of one / all egress port(s): set_port_rate <rate_bps> [<egress_port>]
+```
+
+This command sets the maximum aggregate bit rate across all priority queues
+of an egress port to `rate_bps`, in bits per second (0 disables the limit).
+If `egress_port` is not given, this command sets the bit rate for all egress
+ports. The bit rate is charged against the post-egress packet byte length.
+
 ### set_queue_depth [simple_switch_CLI only]
 ```
 RuntimeCmd: help set_queue_depth

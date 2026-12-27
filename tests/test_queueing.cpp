@@ -316,4 +316,115 @@ TEST_F(QueueingPriRLTest, PriRateLimiter) {
   ASSERT_LT(diff, std::max(priority_0, priority_1) * 0.2);
 }
 
+TEST(QueueingPriRLPortRateTest, TwoPortsSharedWorker) {
+  using clock = std::chrono::steady_clock;
+  using std::chrono::duration_cast;
+  using std::chrono::milliseconds;
+
+  QueueingLogicPriRL<std::unique_ptr<int>, WorkerMapper> queue(
+      1u, 64u, WorkerMapper(1u), 2u);
+
+  // Port 0 is very slow (8 kbps => 1000 B takes 1 s); port 1 is unlimited.
+  queue.set_port_rate(0u, 8000u);
+
+  ASSERT_EQ(1, queue.push_front(0u, 0u, unique_ptr<int>(new int(10))));
+  ASSERT_EQ(1, queue.push_front(0u, 0u, unique_ptr<int>(new int(11))));
+  for (int i = 0; i < 5; i++) {
+    ASSERT_EQ(1, queue.push_front(1u, 0u, unique_ptr<int>(new int(20 + i))));
+  }
+
+  size_t qid = 0, pri = 0;
+  unique_ptr<int> v;
+  queue.pop_back(0u, &qid, &pri, &v);
+  ASSERT_EQ(0u, qid);
+  ASSERT_EQ(10, *v);
+  queue.charge_port(0u, 1000u);
+
+  auto start = clock::now();
+  for (int i = 0; i < 5; i++) {
+    queue.pop_back(0u, &qid, &pri, &v);
+    ASSERT_EQ(1u, qid);
+    ASSERT_EQ(20 + i, *v);
+  }
+  auto elapsed = duration_cast<milliseconds>(clock::now() - start).count();
+  ASSERT_LT(elapsed, 200);
+
+  // Clear rate so the remaining port 0 element drains immediately.
+  queue.set_port_rate(0u, 0u);
+  queue.pop_back(0u, &qid, &pri, &v);
+  ASSERT_EQ(0u, qid);
+  ASSERT_EQ(11, *v);
+}
+
+TEST(QueueingPriRLPortRateTest, MixedSizesAndPriority) {
+  using clock = std::chrono::steady_clock;
+  using std::chrono::duration_cast;
+  using std::chrono::milliseconds;
+
+  QueueingLogicPriRL<std::unique_ptr<int>, WorkerMapper> queue(
+      1u, 64u, WorkerMapper(1u), 2u);
+
+  // 800 kbps = 100,000 B/s (100 B/ms).
+  queue.set_port_rate(0u, 800000u);
+
+  // Enqueue low-priority 500 B items and high-priority 1500 B items.
+  for (int i = 0; i < 10; i++) {
+    ASSERT_EQ(1, queue.push_front(0u, 0u, unique_ptr<int>(new int(500))));
+  }
+  for (int i = 0; i < 10; i++) {
+    ASSERT_EQ(1, queue.push_front(0u, 1u, unique_ptr<int>(new int(1500))));
+  }
+
+  // First 10 pops should all be priority 1 (1500 B each), then 10 of priority 0
+  // (500 B each). Total charged before final pop: 10*1500 + 9*500 = 19,500 B
+  // => expected ~195 ms.
+  auto start = clock::now();
+  for (int i = 0; i < 20; i++) {
+    size_t qid = 0, pri = 0;
+    unique_ptr<int> v;
+    queue.pop_back(0u, &qid, &pri, &v);
+    ASSERT_EQ(0u, qid);
+    ASSERT_EQ(i < 10 ? 1u : 0u, pri);
+    queue.charge_port(qid, static_cast<size_t>(*v));
+  }
+  auto elapsed = duration_cast<milliseconds>(clock::now() - start).count();
+  ASSERT_GT(elapsed, 150);
+  ASSERT_LT(elapsed, 400);
+}
+
+TEST(QueueingPriRLPortRateTest, RateChangeWakesWorker) {
+  using clock = std::chrono::steady_clock;
+  using std::chrono::duration_cast;
+  using std::chrono::milliseconds;
+
+  QueueingLogicPriRL<std::unique_ptr<int>, WorkerMapper> queue(
+      1u, 64u, WorkerMapper(1u), 2u);
+
+  // 800 bps = 100 B/s => 1000 B would wait 10 s.
+  queue.set_port_rate(0u, 800u);
+  ASSERT_EQ(1, queue.push_front(0u, 0u, unique_ptr<int>(new int(1))));
+  ASSERT_EQ(1, queue.push_front(0u, 0u, unique_ptr<int>(new int(2))));
+
+  size_t qid = 0, pri = 0;
+  unique_ptr<int> v;
+  queue.pop_back(0u, &qid, &pri, &v);
+  queue.charge_port(0u, 1000u);
+
+  auto start = clock::now();
+  thread consumer([&]() {
+    size_t c_qid = 0, c_pri = 0;
+    unique_ptr<int> c_v;
+    queue.pop_back(0u, &c_qid, &c_pri, &c_v);
+    ASSERT_EQ(0u, c_qid);
+    ASSERT_EQ(2, *c_v);
+  });
+
+  std::this_thread::sleep_for(milliseconds(50));
+  queue.set_port_rate(0u, 0u);
+  consumer.join();
+
+  auto elapsed = duration_cast<milliseconds>(clock::now() - start).count();
+  ASSERT_LT(elapsed, 500);
+}
+
 #endif  // SKIP_UNDETERMINISTIC_TESTS

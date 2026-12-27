@@ -46,6 +46,8 @@ service SimpleSwitch {
   i32 set_egress_priority_queue_rate(1:i32 port_num, 2:i32 priority, 3:i64 rate_pps);
   i32 set_egress_queue_rate(1:i32 port_num, 2:i64 rate_pps);
   i32 set_all_egress_queue_rates(1:i64 rate_pps);
+  i32 set_egress_port_rate(1:i32 port_num, 2:i64 rate_bps);
+  i32 set_all_egress_port_rates(1:i64 rate_bps);
 
   // these methods are here as an experiment, prefer get_time_elapsed_us() when
   // possible

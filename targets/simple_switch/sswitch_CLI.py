@@ -78,6 +78,20 @@ class SimpleSwitchAPI(runtime_CLI.RuntimeAPI):
             raise UIn_Error("Failed to set queue rate (return code {})".format(ret))
 
     @handle_bad_input
+    def do_set_port_rate(self, line):
+        "Set bit rate of one / all egress port(s): set_port_rate <rate_bps> [<egress_port>]"
+        args = line.split()
+        self.at_least_n_args(args, 1)
+        rate = self.parse_int(args[0], "rate_bps")
+        if len(args) > 1:
+            port = self.parse_int(args[1], "egress_port")
+            ret = self.sswitch_client.set_egress_port_rate(port, rate)
+        else:
+            ret = self.sswitch_client.set_all_egress_port_rates(rate)
+        if ret != 0:
+            raise UIn_Error("Failed to set port rate (return code {})".format(ret))
+
+    @handle_bad_input
     def do_mirroring_add(self, line):
         "Add mirroring session to unicast port: mirroring_add <mirror_id> <egress_port>"
         args = line.split()

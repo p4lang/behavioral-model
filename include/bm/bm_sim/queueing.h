@@ -468,9 +468,12 @@ class QueueingLogicRL {
 //! `nb_priorities-1` (see QueueingLogicPriRL::QueueingLogicPriRL()). Priority
 //! `0` is the lowest priority queue. Each priority queue can have its own rate
 //! and its own capacity. Queues will be served in order of priority, until
-//! their respective maximum rate is reached. If no maximum rate is set, queues
-//! with a high priority can starve lower-priority queues. For example, if
-//! the queue with priority `nb_priorities - 1` always contains at least one
+//! their respective maximum rate is reached. Each logical queue can also
+//! enforce an aggregate per-port bit-rate limit across all priorities via
+//! set_port_rate() / set_port_rate_for_all(), with the transmitted byte count
+//! reported via charge_port() after processing. If no maximum rate is set,
+//! queues with a high priority can starve lower-priority queues. For example,
+//! if the queue with priority `nb_priorities - 1` always contains at least one
 //! element, the other queues will never be served.
 //! As for QueueingLogicRL, the write behavior (push_front()) is not blocking:
 //! once a logical queue is full, subsequent incoming elements will be dropped
@@ -495,7 +498,11 @@ class QueueingLogicPriRL {
         capacity(capacity),
         workers_info(nb_workers),
         map_to_worker(std::move(map_to_worker)),
-        nb_priorities(nb_priorities) { }
+        nb_priorities(nb_priorities) {
+    for (auto &w_info : workers_info) {
+      w_info.active_queues.resize(nb_priorities);
+    }
+  }
 
   //! If priority queue \p priority of logical queue \p queue_id is full, the
   //! function will return `0` immediately. Otherwise, \p item will be copied to
@@ -510,8 +517,13 @@ class QueueingLogicPriRL {
     auto &q_info_pri = q_info.at(priority);
     if (q_info_pri.size >= q_info_pri.capacity) return 0;
     q_info_pri.last_sent = get_next_tp(q_info_pri);
-    w_info.queues[priority].emplace(
+    q_info_pri.items.emplace_back(
         item, queue_id, q_info_pri.last_sent, w_info.wrapping_counter++);
+    if (q_info_pri.items.size() == 1) {
+      auto &active = w_info.active_queues[priority];
+      q_info_pri.active_pos = active.size();
+      active.push_back(queue_id);
+    }
     q_info_pri.size++;
     q_info.size++;
     w_info.size++;
@@ -533,11 +545,16 @@ class QueueingLogicPriRL {
     auto &q_info_pri = q_info.at(priority);
     if (q_info_pri.size >= q_info_pri.capacity) return 0;
     q_info_pri.last_sent = get_next_tp(q_info_pri);
-    w_info.queues[priority].emplace(
+    q_info_pri.items.emplace_back(
         std::move(item),
         queue_id,
         q_info_pri.last_sent,
         w_info.wrapping_counter++);
+    if (q_info_pri.items.size() == 1) {
+      auto &active = w_info.active_queues[priority];
+      q_info_pri.active_pos = active.size();
+      active.push_back(queue_id);
+    }
     q_info_pri.size++;
     q_info.size++;
     w_info.size++;
@@ -562,38 +579,71 @@ class QueueingLogicPriRL {
                 T *pItem) {
     LockType lock(mutex);
     auto &w_info = workers_info.at(worker_id);
-    MyQ *queue = nullptr;
-    size_t pri;
+    QueueInfo *best_q = nullptr;
+    QueueInfoPri *best_q_pri = nullptr;
+    size_t best_qid = 0;
+    size_t pri = 0;
+    clock::time_point now;
     while (true) {
       if (w_info.size == 0) {
         w_info.q_not_empty.wait(lock);
       } else {
-        auto now = clock::now();
+        now = clock::now();
         auto next = clock::time_point::max();
         // This will iterate from nb_priorities-1 to 0
-        for (pri = nb_priorities ; pri-- > 0;) {
-          auto &q = w_info.queues[pri];
-          if (q.size() == 0) continue;
-          if (q.top().send <= now) {
-            queue = &q;
-            break;
+        for (pri = nb_priorities; pri-- > 0;) {
+          const auto &active = w_info.active_queues[pri];
+          if (active.empty()) continue;
+          clock::time_point best_ready = clock::time_point::max();
+          size_t best_id = 0;
+          for (size_t qid : active) {
+            auto &q_info = get_queue_or_throw(qid);
+            auto &q_pri = q_info.at(pri);
+            auto ready = std::max(q_pri.items.front().send,
+                                  port_next_send(q_info));
+            if (ready <= now) {
+              if (!best_q || ready < best_ready ||
+                  (ready == best_ready && q_pri.items.front().id < best_id)) {
+                best_q = &q_info;
+                best_q_pri = &q_pri;
+                best_qid = qid;
+                best_ready = ready;
+                best_id = q_pri.items.front().id;
+              }
+            } else {
+              next = std::min(next, ready);
+            }
           }
-          next = std::min(next, q.top().send);
+          if (best_q) break;
         }
-        if (queue) break;
+        if (best_q) break;
         w_info.q_not_empty.wait_until(lock, next);
       }
     }
-    *queue_id = queue->top().queue_id;
+    auto scheduled = port_next_send(*best_q);
+    if (scheduled == clock::time_point::min() ||
+        now - scheduled > kMaxPortCatchup) {
+      best_q->last_port_start = now;
+    } else {
+      best_q->last_port_start = scheduled;
+    }
+    best_q->last_port_bytes = 0;
+    *queue_id = best_qid;
     *priority = pri;
-    // TODO(antonin): improve / document this
-    // http://stackoverflow.com/questions/20149471/move-out-element-of-std-priority-queue-in-c11
-    *pItem = std::move(const_cast<QE &>(queue->top()).e);
-    queue->pop();
-    auto &q_info = get_queue_or_throw(*queue_id);
-    auto &q_info_pri = q_info.at(*priority);
-    q_info_pri.size--;
-    q_info.size--;
+    *pItem = std::move(best_q_pri->items.front().e);
+    best_q_pri->items.pop_front();
+    if (best_q_pri->items.empty()) {
+      auto &active = w_info.active_queues[pri];
+      size_t pos = best_q_pri->active_pos;
+      size_t last_qid = active.back();
+      active[pos] = last_qid;
+      active.pop_back();
+      if (last_qid != best_qid) {
+        get_queue_or_throw(last_qid).at(pri).active_pos = pos;
+      }
+    }
+    best_q_pri->size--;
+    best_q->size--;
     w_info.size--;
   }
 
@@ -673,6 +723,35 @@ class QueueingLogicPriRL {
     queue_rate_pps = pps;
   }
 
+  //! Set the maximum aggregate bit rate (in bits per second) across all
+  //! priority queues of logical queue \p queue_id. A value of 0 disables the
+  //! bit-rate limit. Callers must invoke charge_port() after egress processing
+  //! with the transmitted byte count.
+  void set_port_rate(size_t queue_id, uint64_t bps) {
+    size_t worker_id = map_to_worker(queue_id);
+    LockType lock(mutex);
+    auto &q_info = get_queue(queue_id);
+    q_info.port_rate_bps = bps;
+    workers_info.at(worker_id).q_not_empty.notify_one();
+  }
+
+  //! Set the maximum aggregate bit rate (in bits per second) for all logical
+  //! queues (existing and future). A value of 0 disables the bit-rate limit.
+  void set_port_rate_for_all(uint64_t bps) {
+    LockType lock(mutex);
+    port_rate_bps = bps;
+    for (auto &p : queues_info) p.second.port_rate_bps = bps;
+    for (auto &w_info : workers_info) w_info.q_not_empty.notify_one();
+  }
+
+  //! Charge \p bytes against the per-port bit-rate limit of logical queue
+  //! \p queue_id after the popped element has finished egress processing.
+  void charge_port(size_t queue_id, size_t bytes) {
+    LockType lock(mutex);
+    auto &q_info = get_queue(queue_id);
+    q_info.last_port_bytes = bytes;
+  }
+
   //! Deleted copy constructor
   QueueingLogicPriRL(const QueueingLogicPriRL &) = delete;
   //! Deleted copy assignment operator
@@ -685,17 +764,24 @@ class QueueingLogicPriRL {
 
  private:
   using ticks = std::chrono::nanoseconds;
-  // clock choice? switch to steady if observing re-ordering
-  // in my Linux VM, it seems that both clocks behave the same (can sometimes
-  // stop increasing for a bit but do not go backwards).
-  // using clock = std::chrono::steady_clock;
-  using clock = std::chrono::high_resolution_clock;
+  using clock = std::chrono::steady_clock;
+
+  static constexpr ticks kMaxPortCatchup = std::chrono::milliseconds(2);
 
   static constexpr ticks rate_to_ticks(uint64_t pps) {
     using std::chrono::duration;
     using std::chrono::duration_cast;
     return (pps == 0) ?
         ticks(0) : duration_cast<ticks>(duration<double>(1. / pps));
+  }
+
+  static constexpr ticks bytes_to_ticks(size_t bytes, uint64_t bps) {
+    using std::chrono::duration;
+    using std::chrono::duration_cast;
+    return (bps == 0 || bytes == 0) ?
+        ticks(0) :
+        duration_cast<ticks>(
+            duration<double>(static_cast<double>(bytes) * 8.0 / bps));
   }
 
   struct QE {
@@ -708,14 +794,6 @@ class QueueingLogicPriRL {
     size_t id;
   };
 
-  struct QEComp {
-    bool operator()(const QE &lhs, const QE &rhs) const {
-      return (lhs.send == rhs.send) ? lhs.id > rhs.id : lhs.send > rhs.send;
-    }
-  };
-
-  using MyQ = std::priority_queue<QE, std::deque<QE>, QEComp>;
-
   struct QueueInfoPri {
     QueueInfoPri(size_t capacity, uint64_t queue_rate_pps)
         : capacity(capacity),
@@ -723,25 +801,48 @@ class QueueingLogicPriRL {
           pkt_delay_ticks(rate_to_ticks(queue_rate_pps)),
           last_sent(clock::now()) { }
 
+    QueueInfoPri(const QueueInfoPri &) = delete;
+    QueueInfoPri &operator=(const QueueInfoPri &) = delete;
+    QueueInfoPri(QueueInfoPri &&) = default;
+    QueueInfoPri &operator=(QueueInfoPri &&) = default;
+
     size_t size{0};
     size_t capacity;
     uint64_t queue_rate_pps;
     ticks pkt_delay_ticks;
     clock::time_point last_sent;
+    size_t active_pos{0};
+    std::deque<QE> items{};
   };
 
   struct QueueInfo : public std::vector<QueueInfoPri> {
-    QueueInfo(size_t capacity, uint64_t queue_rate_pps, size_t nb_priorities)
-        : std::vector<QueueInfoPri>(
-              nb_priorities, QueueInfoPri(capacity, queue_rate_pps)) { }
+    QueueInfo(size_t capacity, uint64_t queue_rate_pps,
+              uint64_t port_rate_bps, size_t nb_priorities)
+        : port_rate_bps(port_rate_bps) {
+      this->reserve(nb_priorities);
+      for (size_t i = 0; i < nb_priorities; i++) {
+        this->emplace_back(capacity, queue_rate_pps);
+      }
+    }
 
     size_t size{0};
+    uint64_t port_rate_bps{0};
+    clock::time_point last_port_start{};
+    size_t last_port_bytes{0};
   };
+
+  static clock::time_point port_next_send(const QueueInfo &q_info) {
+    if (q_info.port_rate_bps == 0 || q_info.last_port_bytes == 0) {
+      return clock::time_point::min();
+    }
+    return q_info.last_port_start +
+           bytes_to_ticks(q_info.last_port_bytes, q_info.port_rate_bps);
+  }
 
   struct WorkerInfo {
     mutable std::condition_variable q_not_empty{};
     size_t size{0};
-    std::array<MyQ, 32> queues;
+    std::vector<std::vector<size_t>> active_queues{};
     size_t wrapping_counter{0};
   };
 
@@ -749,7 +850,8 @@ class QueueingLogicPriRL {
     auto it = queues_info.find(queue_id);
     if (it != queues_info.end()) return it->second;
     auto p = queues_info.emplace(
-        queue_id, QueueInfo(capacity, queue_rate_pps, nb_priorities));
+        queue_id,
+        QueueInfo(capacity, queue_rate_pps, port_rate_bps, nb_priorities));
     return p.first->second;
   }
 
@@ -813,9 +915,9 @@ class QueueingLogicPriRL {
   size_t nb_workers;
   size_t capacity;  // default capacity
   uint64_t queue_rate_pps{0};  // default rate
+  uint64_t port_rate_bps{0};  // default per-port bit rate
   std::unordered_map<size_t, QueueInfo> queues_info{};
   std::vector<WorkerInfo> workers_info{};
-  std::vector<MyQ> queues{};
   FMap map_to_worker;
   size_t nb_priorities;
 };

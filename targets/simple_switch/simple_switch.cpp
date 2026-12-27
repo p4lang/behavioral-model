@@ -287,6 +287,7 @@ SimpleSwitch::swap_notify_() {
 SimpleSwitch::~SimpleSwitch() {
   input_buffer->push_front(
       InputBuffer::PacketType::SENTINEL, nullptr);
+  egress_buffers.set_port_rate_for_all(0);
   for (size_t i = 0; i < nb_egress_threads; i++) {
     // The push_front call is called inside a while loop because there is no
     // guarantee that the sentinel was enqueued otherwise. It should not be an
@@ -368,6 +369,18 @@ SimpleSwitch::set_egress_queue_rate(size_t port, const uint64_t rate_pps) {
 int
 SimpleSwitch::set_all_egress_queue_rates(const uint64_t rate_pps) {
   egress_buffers.set_rate_for_all(rate_pps);
+  return 0;
+}
+
+int
+SimpleSwitch::set_egress_port_rate(size_t port, const uint64_t rate_bps) {
+  egress_buffers.set_port_rate(port, rate_bps);
+  return 0;
+}
+
+int
+SimpleSwitch::set_all_egress_port_rates(const uint64_t rate_bps) {
+  egress_buffers.set_port_rate_for_all(rate_bps);
   return 0;
 }
 
@@ -781,6 +794,7 @@ SimpleSwitch::egress_thread(size_t worker_id) {
       continue;
     }
 
+    egress_buffers.charge_port(port, packet->get_data_size());
     output_buffer.push_front(std::move(packet));
   }
 }

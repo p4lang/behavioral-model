@@ -113,6 +113,8 @@ class SimpleSwitch : public Switch {
                                      const uint64_t rate_pps);
   int set_egress_queue_rate(size_t port, const uint64_t rate_pps);
   int set_all_egress_queue_rates(const uint64_t rate_pps);
+  int set_egress_port_rate(size_t port, const uint64_t rate_bps);
+  int set_all_egress_port_rates(const uint64_t rate_bps);
 
   // returns the number of microseconds elapsed since the switch started
   uint64_t get_time_elapsed_us() const;
