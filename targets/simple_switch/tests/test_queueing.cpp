@@ -229,6 +229,53 @@ TEST_F(SimpleSwitch_QueueingP4, QueueingAdvanced) {
   ASSERT_EQ(0, deq_qdepths.back());
 }
 
+TEST_F(SimpleSwitch_QueueingP4, PortBitRate) {
+  static constexpr int port_in = 1;
+  static constexpr int port_out = 2;
+  static constexpr size_t kPktSizeIn = 16u;
+  static constexpr size_t kPktSizeOut = 16u + kQueueingHdrSize;
+  static constexpr size_t nb_packets = 10u;
+  // 20 packets/sec at post-egress size => 50 ms per packet.
+  static constexpr uint64_t rate_bps = kPktSizeOut * 8u * 20u;
+
+  ActionData action_data;
+  action_data.push_back_action_data(port_out);
+  test_switch->mt_set_default_action(0, "t_ingress", "set_port",
+                                     std::move(action_data));
+
+  test_switch->set_all_egress_queue_rates(0u);
+  test_switch->set_egress_port_rate(port_out, rate_bps);
+
+  char pkt[kPktSizeIn] = {};
+  char recv_buffer[kPktSizeOut];
+  int recv_port = -1;
+
+  for (size_t i = 0; i < nb_packets; i++) {
+    packet_inject.send(port_in, pkt, sizeof(pkt));
+  }
+
+  std::vector<uint64_t> enq_timestamps(nb_packets);
+  std::vector<uint32_t> enq_qdepths(nb_packets);
+  std::vector<uint32_t> deq_timedeltas(nb_packets);
+  std::vector<uint32_t> deq_qdepths(nb_packets);
+
+  for (size_t i = 0; i < nb_packets; i++) {
+    size_t recv_size = receiver.read(recv_buffer, sizeof(recv_buffer),
+                                     &recv_port);
+    ASSERT_EQ(port_out, recv_port);
+    ASSERT_EQ(sizeof(recv_buffer), recv_size);
+    get_queueing_data_from_pkt(recv_buffer, &enq_timestamps[i], &enq_qdepths[i],
+                               &deq_timedeltas[i], &deq_qdepths[i]);
+  }
+
+  test_switch->set_all_egress_port_rates(0u);
+
+  // 9 inter-packet intervals of 50 ms = 450 ms expected total queueing delay
+  // for the last packet.
+  ASSERT_GT(deq_timedeltas.back(), 350000u);
+  ASSERT_LT(deq_timedeltas.back(), 800000u);
+}
+
 TEST_F(SimpleSwitch_QueueingP4, QueueingInvalidPriority) {
   // The switch has one priority queue per port, so only priority 0 is valid.
   ASSERT_EQ(-1, test_switch->set_egress_priority_queue_depth(0, 1, 64));
