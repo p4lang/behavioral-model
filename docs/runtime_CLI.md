@@ -19,14 +19,28 @@ TODO: act_prof_dump_group
 TODO: act_prof_dump_member
 TODO: act_prof_modify_member
 TODO: act_prof_remove_member_from_group
-TODO: counter_read
-TODO: counter_reset
-TODO: counter_write
 TODO: get_time_elapsed [simple_switch_CLI only]
 TODO: get_time_since_epoch [simple_switch_CLI only]
 TODO: help
 TODO: load_new_config_file
 ```
+
+### counter_read, counter_reset, counter_write
+
+```
+counter_read <name> <index>|default
+counter_write <name> <index>|default <packets> <bytes>
+counter_reset <name>
+```
+
+For an indirect counter, `<index>` is the index in the counter array. For a
+direct counter, it is the handle of the table entry, and `default` selects the
+counter of the default entry of the table. `psa_switch` and `pna_nic` increment
+it when the lookup is a miss and the default action calls `count()`; in v1model
+(`simple_switch`), a miss is not counted.
+
+`counter_reset` sets all the counters of the array to 0, including the one of
+the default entry.
 
 ### mc_dump, mc_mgrp_create, mc_mgrp_destroy, mc_node_associate, mc_node_create, mc_node_destroy, mc_node_dissociate
 

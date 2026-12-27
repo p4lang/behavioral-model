@@ -1,0 +1,14 @@
+table_add t count_1 1 =>
+counter_read direct 0
+counter_read direct default
+counter_write direct 0 1 100
+counter_write direct default 2 200
+counter_read direct 0
+counter_read direct default
+counter_reset direct
+counter_read direct 0
+counter_read direct default
+counter_read direct 5
+counter_read direct bad
+counter_read indirect default
+counter_write indirect default 1 1

@@ -1,0 +1,42 @@
+????
+Adding entry to exact match table t
+match key:           EXACT-00:01
+action:              count_1
+runtime data:        
+Entry has been added with handle 0
+????
+this is the direct counter for table t
+direct[0]= (0 bytes, 0 packets)
+????
+this is the direct counter for table t
+direct[default]= (0 bytes, 0 packets)
+????
+writing to direct counter for table t
+direct[0] has been updated
+????
+writing to direct counter for table t
+direct[default] has been updated
+????
+this is the direct counter for table t
+direct[0]= (100 bytes, 1 packets)
+????
+this is the direct counter for table t
+direct[default]= (200 bytes, 2 packets)
+????
+this is the direct counter for table t
+????
+this is the direct counter for table t
+direct[0]= (0 bytes, 0 packets)
+????
+this is the direct counter for table t
+direct[default]= (0 bytes, 0 packets)
+????
+this is the direct counter for table t
+Invalid table operation (INVALID_HANDLE)
+????
+Error: Bad format for index
+????
+Error: Only direct counters have a default entry
+????
+Error: Only direct counters have a default entry
+????

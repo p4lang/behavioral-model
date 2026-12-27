@@ -530,6 +530,34 @@ public:
     }
   }
 
+  void bm_mt_read_default_entry_counter(BmCounterValue& _return, const int32_t cxt_id, const std::string& table_name) {
+    Logger::get()->trace("bm_mt_read_default_entry_counter");
+    MatchTable::counter_value_t bytes; // unsigned
+    MatchTable::counter_value_t packets;
+    MatchErrorCode error_code = switch_->mt_read_default_entry_counters(
+        cxt_id, table_name, &bytes, &packets);
+    if(error_code != MatchErrorCode::SUCCESS) {
+      InvalidTableOperation ito;
+      ito.code = get_exception_code(error_code);
+      throw ito;
+    }
+    _return.bytes = (int64_t) bytes;
+    _return.packets = (int64_t) packets;
+  }
+
+  void bm_mt_write_default_entry_counter(const int32_t cxt_id, const std::string& table_name, const BmCounterValue& value) {
+    Logger::get()->trace("bm_mt_write_default_entry_counter");
+    MatchTable::counter_value_t bytes = (uint64_t) value.bytes;
+    MatchTable::counter_value_t packets = (uint64_t) value.packets;
+    MatchErrorCode error_code = switch_->mt_write_default_entry_counters(
+        cxt_id, table_name, bytes, packets);
+    if(error_code != MatchErrorCode::SUCCESS) {
+      InvalidTableOperation ito;
+      ito.code = get_exception_code(error_code);
+      throw ito;
+    }
+  }
+
   void bm_mt_set_meter_rates(const int32_t cxt_id, const std::string& table_name, const BmEntryHandle entry_handle, const std::vector<BmMeterRateConfig> & rates) {
     Logger::get()->trace("bm_mt_set_meter_rates");
     std::vector<Meter::rate_config_t> rates_;
