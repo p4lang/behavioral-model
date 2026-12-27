@@ -27,6 +27,7 @@ foreach(TEST_NAME ${TESTS})
 
   target_include_directories(${TEST_NAME} PRIVATE
     ..
+    ${CMAKE_SOURCE_DIR}/targets/test_utils
   )
 
   add_test(NAME psa_switch/${TEST_NAME} COMMAND ${TEST_NAME})
@@ -56,6 +57,7 @@ endif()
 
 target_include_directories(psa_switch_test_all PRIVATE
   ..
+  ${CMAKE_SOURCE_DIR}/targets/test_utils
 )
 
 set_target_properties(psa_switch_test_all PROPERTIES

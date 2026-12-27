@@ -6,48 +6,13 @@
 
 #include <bm/bm_sim/transport.h>
 
-#include <chrono>
-#include <condition_variable>
 #include <filesystem>
-#include <mutex>
-#include <queue>
 #include <string>
-#include <utility>
 
+#include "packet_collector.h"
 #include "psa_switch.h"
 
 namespace fs = std::filesystem;
-
-namespace {
-
-// Collects the packets transmitted by the switch.
-class PacketCollector {
- public:
-  void push(bm::port_t port, const char *buffer, int len) {
-    std::lock_guard<std::mutex> lock(mutex);
-    packets.emplace(port, std::string(buffer, len));
-    cv.notify_all();
-  }
-
-  // Waits for the next packet; returns false if none comes before timeout.
-  bool pop(bm::port_t *port, std::string *data,
-           std::chrono::milliseconds timeout = std::chrono::seconds(5)) {
-    std::unique_lock<std::mutex> lock(mutex);
-    if (!cv.wait_for(lock, timeout, [this] { return !packets.empty(); }))
-      return false;
-    *port = packets.front().first;
-    *data = packets.front().second;
-    packets.pop();
-    return true;
-  }
-
- private:
-  std::mutex mutex;
-  std::condition_variable cv;
-  std::queue<std::pair<bm::port_t, std::string> > packets;
-};
-
-}  // namespace
 
 // psa-resubmit-port.p4 resubmits every packet once. In the resubmit pass it
 // writes istd.ingress_port into the low 32 bits of the Ethernet source

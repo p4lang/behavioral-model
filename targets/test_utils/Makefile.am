@@ -5,5 +5,6 @@
 check_LTLIBRARIES =  libtargetstestutils.la
 
 libtargetstestutils_la_SOURCES = \
+packet_collector.h \
 utils.cpp \
 utils.h

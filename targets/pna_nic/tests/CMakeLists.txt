@@ -81,6 +81,7 @@ target_link_libraries(pna_nic_test_programs
 
 target_include_directories(pna_nic_test_programs PRIVATE
   ..
+  ${CMAKE_SOURCE_DIR}/targets/test_utils
 )
 
 set_target_properties(pna_nic_test_programs PROPERTIES

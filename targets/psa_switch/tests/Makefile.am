@@ -8,6 +8,7 @@ AM_CPPFLAGS += \
 -isystem $(top_srcdir)/third_party/gtest/include \
 -I$(srcdir)/.. \
 -I$(srcdir)/ \
+-I$(top_srcdir)/targets/test_utils \
 -DTESTDATADIR=\"$(srcdir)/testdata\"
 LDADD = $(builddir)/../libpsaswitch.la \
 $(top_builddir)/third_party/gtest/libgtest.la \
