@@ -138,6 +138,11 @@ SwitchWContexts::set_direct_meter_color_map(
   for (auto &cxt : contexts) cxt.set_direct_meter_color_map(color_map);
 }
 
+void
+SwitchWContexts::set_count_on_hit(bool count_on_hit) {
+  for (auto &cxt : contexts) cxt.set_count_on_hit(count_on_hit);
+}
+
 bool
 SwitchWContexts::set_group_selector(
     cxt_id_t cxt_id,

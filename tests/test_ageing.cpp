@@ -168,6 +168,28 @@ TEST_F(AgeingTest, OneNotification) {
   ASSERT_NE(MemoryAccessor::Status::CAN_READ, ageing_writer->check_status());
 }
 
+// The timestamp of the last hit does not depend on the counting policy.
+TEST_F(AgeingTest, NoCountOnHit) {
+  std::string key_("\x0a\xba");
+  std::string key("0x0aba");
+  entry_handle_t handle_1;
+  entry_handle_t lookup_handle;
+  const unsigned int sweep_int = 100u;
+  const unsigned int ttl = 250u;
+  table->set_count_on_hit(false);
+  init_monitor(sweep_int);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, add_entry(key_, &handle_1, ttl));
+
+  // a hit restarts the TTL: at t = 400 the entry was last hit at t = 200
+  advance(2 * sweep_int);
+  ASSERT_TRUE(send_pkt(key, &lookup_handle));
+  advance(2 * sweep_int);
+  ASSERT_NE(MemoryAccessor::Status::CAN_READ, ageing_writer->check_status());
+
+  advance(sweep_int);
+  ASSERT_EQ(MemoryAccessor::Status::CAN_READ, ageing_writer->check_status());
+}
+
 TEST_F(AgeingTest, NoDuplicate) {
   std::string key_("\x0a\xba");
   entry_handle_t handle_1;

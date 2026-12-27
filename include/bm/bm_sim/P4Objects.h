@@ -114,6 +114,9 @@ class P4Objects {
   // Sets the color map of the direct meters of all the match tables.
   void set_direct_meter_color_map(const std::vector<Meter::color_t> &color_map);
 
+  // Sets whether a hit increments the direct counter, for all the match tables.
+  void set_count_on_hit(bool count_on_hit);
+
   void reset_state();
 
   void serialize(std::ostream *out) const;

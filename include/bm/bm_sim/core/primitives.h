@@ -73,6 +73,12 @@ class exit_ : public ActionPrimitive<> {
   void operator ()();
 };
 
+// Increments the direct counter of the entry matched by the packet, or of the
+// default entry if the lookup was a miss.
+struct count_direct : public ActionPrimitive<> {
+  void operator ()();
+};
+
 struct log_msg : public ActionPrimitive<const std::string &,
                                         const std::vector<Data> > {
   void operator ()(const std::string &format,

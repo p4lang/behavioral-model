@@ -4,6 +4,7 @@
 
 # Define test data directory
 add_definitions(-DTESTDATADIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+add_definitions(-DBMSIM_TESTDATADIR="${CMAKE_SOURCE_DIR}/tests/testdata")
 
 add_executable(test_parse_pna
   main.cpp
@@ -67,5 +68,27 @@ set_target_properties(pna_nic_test_hash PROPERTIES
 
 add_test(NAME pna_nic/test_hash
   COMMAND pna_nic_test_hash)
+
+add_executable(pna_nic_test_direct_counter
+  main.cpp
+  test_direct_counter.cpp
+)
+
+target_link_libraries(pna_nic_test_direct_counter
+  pnanic
+  gtest
+  bmapps
+)
+
+target_include_directories(pna_nic_test_direct_counter PRIVATE
+  ..
+)
+
+set_target_properties(pna_nic_test_direct_counter PROPERTIES
+  OUTPUT_NAME test_direct_counter
+)
+
+add_test(NAME pna_nic/test_direct_counter
+  COMMAND pna_nic_test_direct_counter)
 
 # FIXME: do we want the test_all target?

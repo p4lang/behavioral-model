@@ -792,7 +792,7 @@ MatchUnitAbstract<V>::lookup(const Packet &pkt) {
   MatchUnitLookup res = lookup_key(key);
   if (res.found()) {
     EntryMeta &meta = entry_meta[HANDLE_INTERNAL(res.handle)];
-    update_counters(&meta.counter, pkt);
+    if (count_on_hit) update_counters(&meta.counter, pkt);
     update_ts(&meta.ts, pkt);
   }
   return res;

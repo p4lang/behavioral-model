@@ -162,6 +162,10 @@ class MatchTableAbstract : public NamedP4Object {
   // written as it is, so an empty map (the default) changes nothing.
   void set_direct_meter_color_map(const std::vector<Meter::color_t> &color_map);
 
+  // By default, a hit increments the direct counter of the entry. With false,
+  // only the actions update the counters, with the primitive count_direct.
+  void set_count_on_hit(bool count_on_hit);
+
   MatchErrorCode query_counters(entry_handle_t handle,
                                 counter_value_t *bytes,
                                 counter_value_t *packets) const;
@@ -169,6 +173,13 @@ class MatchTableAbstract : public NamedP4Object {
   MatchErrorCode write_counters(entry_handle_t handle,
                                 counter_value_t bytes,
                                 counter_value_t packets);
+
+  // The default entry has its own counter, which only count_direct increments.
+  // reset_counters() resets it too.
+  MatchErrorCode query_default_entry_counters(counter_value_t *bytes,
+                                              counter_value_t *packets) const;
+  MatchErrorCode write_default_entry_counters(counter_value_t bytes,
+                                              counter_value_t packets);
 
   MatchErrorCode set_meter_rates(
       entry_handle_t handle, const std::vector<Meter::rate_config_t> &configs);
@@ -245,6 +256,8 @@ class MatchTableAbstract : public NamedP4Object {
   header_id_t meter_target_header{};
   int meter_target_offset{};
   std::vector<Meter::color_t> meter_color_map{};
+
+  Counter default_entry_counter{};
 
  private:
   virtual void reset_state_(bool reset_default_entry) = 0;

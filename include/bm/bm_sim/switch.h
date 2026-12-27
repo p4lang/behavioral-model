@@ -187,6 +187,15 @@ class SwitchWContexts : public DevMgr, public RuntimeInterface {
   //! all the contexts, and for every configuration loaded afterwards.
   void set_direct_meter_color_map(const std::vector<Meter::color_t> &color_map);
 
+  //! Choose whether a table hit increments the direct counter of the entry,
+  //! whatever its action does. This is the default, as in v1model. If the
+  //! actions of your architecture count explicitly, as in PSA and PNA, call
+  //! this method with false: then only the primitive `count_direct` increments
+  //! direct counters. As with set_direct_meter_color_map(), call it before the
+  //! switch is initialized; it applies to all the contexts and to every
+  //! configuration loaded afterwards.
+  void set_count_on_hit(bool count_on_hit);
+
   //! Use a custom GroupSelectionIface implementation for dataplane member
   //! selection for action profile with name \p action_profile_name. Returns
   //! false in case of failure (if the action profile name is not valid).
@@ -676,6 +685,26 @@ class SwitchWContexts : public DevMgr, public RuntimeInterface {
                     MatchTableAbstract::counter_value_t packets) override {
     return contexts.at(cxt_id).mt_write_counters(
         table_name, handle, bytes, packets);
+  }
+
+  MatchErrorCode
+  mt_read_default_entry_counters(
+      cxt_id_t cxt_id,
+      const std::string &table_name,
+      MatchTableAbstract::counter_value_t *bytes,
+      MatchTableAbstract::counter_value_t *packets) override {
+    return contexts.at(cxt_id).mt_read_default_entry_counters(
+        table_name, bytes, packets);
+  }
+
+  MatchErrorCode
+  mt_write_default_entry_counters(
+      cxt_id_t cxt_id,
+      const std::string &table_name,
+      MatchTableAbstract::counter_value_t bytes,
+      MatchTableAbstract::counter_value_t packets) override {
+    return contexts.at(cxt_id).mt_write_default_entry_counters(
+        table_name, bytes, packets);
   }
 
   MatchErrorCode

@@ -2366,6 +2366,12 @@ P4Objects::set_direct_meter_color_map(
 }
 
 void
+P4Objects::set_count_on_hit(bool count_on_hit) {
+  for (const auto &e : match_action_tables_map)
+    e.second->get_match_table()->set_count_on_hit(count_on_hit);
+}
+
+void
 P4Objects::reset_state() {
   // TODO(antonin): is this robust?
   for (const auto &e : match_action_tables_map) {

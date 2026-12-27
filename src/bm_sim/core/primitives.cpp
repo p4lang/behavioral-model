@@ -9,6 +9,7 @@
  */
 
 #include <bm/bm_sim/core/primitives.h>
+#include <bm/bm_sim/counters.h>
 #include <bm/bm_sim/logger.h>
 #include <bm/bm_sim/packet.h>
 #include <bm/bm_sim/source_info.h>
@@ -42,6 +43,8 @@ REGISTER_PRIMITIVE_W_NAME("assume", assume_);
 REGISTER_PRIMITIVE_W_NAME("assert", assert_);
 
 REGISTER_PRIMITIVE_W_NAME("exit", exit_);
+
+REGISTER_PRIMITIVE(count_direct);
 
 REGISTER_PRIMITIVE(log_msg);
 
@@ -132,6 +135,17 @@ assume_::operator ()(const Data &src) {
 void
 exit_::operator ()() {
   get_packet().mark_for_exit();
+}
+
+void
+count_direct::operator ()() {
+  auto &pkt = get_packet();
+  auto *counter = pkt.get_direct_counter();
+  if (counter == nullptr) {
+    BMLOG_ERROR_PKT(pkt, "count_direct called without a direct counter");
+    return;
+  }
+  counter->increment_counter(pkt);
 }
 
 void

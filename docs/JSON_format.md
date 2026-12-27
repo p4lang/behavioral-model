@@ -554,6 +554,12 @@ to the primitive call at index `offset`; otherwise the primitive is a no-op.
 - `exit`: implements the P4 built-in `exit` statement. The packet will be
 "marked for exit" by setting a dedicated flag; it is currently the
 responsibility of the target to reset the flag between pipelines if so desired.
+- `count_direct`: takes no parameter. It increments the direct counter of the
+table entry which invoked the action, or of the default entry of the table if
+the lookup was a miss. It is meant for targets which do not count hits
+automatically, such as `psa_switch` and `pna_nic`; on other targets, it counts
+in addition to the automatic count. If the table has no direct counters, or if
+no table invoked the action, it only logs an error.
 - `assume` and `assert`: these 2 statements are used in P4 for formal program
 verification. They both take a single parameter (a boolean expression) and they
 share the same implementation in bmv2 (the switch will log an error message and
@@ -610,7 +616,10 @@ attributes for these objects are:
   action profile needs to have a selector attribute.
   - `max_size`: an integer representing the size (number of entries) of the
   table
-  - `with_counters`: a boolean, `true` iff the match table has direct counters
+  - `with_counters`: a boolean, `true` iff the match table has direct counters.
+  Whether a hit increments the counter of the entry depends on the target:
+  `simple_switch` counts every hit, while `psa_switch` and `pna_nic` only count
+  when an action calls the `count_direct` primitive.
   - `support_timeout`: a boolean, `true` iff the match table supports ageing
   - `key`: the lookup key format, represented by a JSON array. Each member of
   the array is a JSON object with the following attributes:

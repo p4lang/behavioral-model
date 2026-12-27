@@ -1,0 +1,63 @@
+{
+    "header_types": [
+        {"name": "meta_t", "id": 0, "fields": [["f", 16, false]]},
+        {"name": "arch_metadata_t", "id": 1, "fields": [
+            ["class_of_service", 32, false], ["clone", 32, false],
+            ["clone_session_id", 32, false], ["drop", 32, false],
+            ["egress_port", 32, false], ["egress_spec", 32, false],
+            ["egress_timestamp", 32, false], ["ingress_port", 32, false],
+            ["ingress_timestamp", 32, false], ["input_port", 32, false],
+            ["instance", 32, false], ["instance_type", 32, false],
+            ["multicast_group", 32, false], ["packet_length", 32, false],
+            ["packet_path", 32, false], ["parser_error", 32, false],
+            ["recirculated", 32, false], ["resubmit", 32, false],
+            ["timestamp", 32, false]]}],
+    "headers": [
+        {"name": "meta", "id": 0, "metadata": true, "header_type": "meta_t"},
+        {"name": "standard_metadata", "id": 1, "metadata": true,
+         "header_type": "arch_metadata_t"},
+        {"name": "pna_main_input_metadata", "id": 2, "metadata": true,
+         "header_type": "arch_metadata_t"},
+        {"name": "pna_main_output_metadata", "id": 3, "metadata": true,
+         "header_type": "arch_metadata_t"},
+        {"name": "pna_main_parser_input_metadata", "id": 4, "metadata": true,
+         "header_type": "arch_metadata_t"},
+        {"name": "psa_egress_deparser_input_metadata", "id": 5, "metadata": true,
+         "header_type": "arch_metadata_t"},
+        {"name": "psa_egress_input_metadata", "id": 6, "metadata": true,
+         "header_type": "arch_metadata_t"},
+        {"name": "psa_egress_output_metadata", "id": 7, "metadata": true,
+         "header_type": "arch_metadata_t"},
+        {"name": "psa_egress_parser_input_metadata", "id": 8, "metadata": true,
+         "header_type": "arch_metadata_t"},
+        {"name": "psa_ingress_input_metadata", "id": 9, "metadata": true,
+         "header_type": "arch_metadata_t"},
+        {"name": "psa_ingress_output_metadata", "id": 10, "metadata": true,
+         "header_type": "arch_metadata_t"},
+        {"name": "psa_ingress_parser_input_metadata", "id": 11, "metadata": true,
+         "header_type": "arch_metadata_t"}],
+    "counter_arrays": [
+        {"name": "direct", "id": 0, "is_direct": true, "binding": "t"},
+        {"name": "indirect", "id": 1, "is_direct": false, "size": 16}],
+    "actions": [
+        {"name": "count_0", "id": 0, "runtime_data": [], "primitives": []},
+        {"name": "count_1", "id": 1, "runtime_data": [], "primitives": [
+            {"op": "count_direct", "parameters": []}]},
+        {"name": "count_2", "id": 2, "runtime_data": [], "primitives": [
+            {"op": "count_direct", "parameters": []},
+            {"op": "count_direct", "parameters": []}]}],
+    "pipelines": [
+        {"name": "ingress", "id": 0, "init_table": "t",
+         "tables": [
+             {"name": "t", "id": 0, "match_type": "exact", "type": "simple",
+              "max_size": 16, "with_counters": true, "support_timeout": false,
+              "key": [{"match_type": "exact", "target": ["meta", "f"],
+                       "mask": null}],
+              "actions": ["count_0", "count_1", "count_2"],
+              "next_tables": {
+                  "count_0": null, "count_1": null, "count_2": null},
+              "default_entry": {
+                  "action_id": 0, "action_const": false, "action_data": [],
+                  "action_entry_const": false}}],
+         "conditionals": []}]
+}

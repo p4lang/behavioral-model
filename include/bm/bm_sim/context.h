@@ -327,6 +327,16 @@ class Context final {
                     MatchTableAbstract::counter_value_t packets);
 
   MatchErrorCode
+  mt_read_default_entry_counters(const std::string &table_name,
+                                 MatchTableAbstract::counter_value_t *bytes,
+                                 MatchTableAbstract::counter_value_t *packets);
+
+  MatchErrorCode
+  mt_write_default_entry_counters(const std::string &table_name,
+                                  MatchTableAbstract::counter_value_t bytes,
+                                  MatchTableAbstract::counter_value_t packets);
+
+  MatchErrorCode
   mt_set_meter_rates(const std::string &table_name, entry_handle_t handle,
                      const std::vector<Meter::rate_config_t> &configs);
 
@@ -462,6 +472,8 @@ class Context final {
 
   void set_direct_meter_color_map(const std::vector<Meter::color_t> &color_map);
 
+  void set_count_on_hit(bool count_on_hit);
+
   using header_field_pair = P4Objects::header_field_pair;
   using ForceArith = P4Objects::ForceArith;
   int init_objects(std::istream *is,
@@ -517,6 +529,8 @@ class Context final {
   bool force_arith{false};
 
   std::vector<Meter::color_t> direct_meter_color_map{};
+
+  bool count_on_hit{true};
 };
 
 }  // namespace bm
