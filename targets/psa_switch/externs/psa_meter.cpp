@@ -109,6 +109,10 @@ PSA_Meter::set_rates(const std::vector<Meter::rate_config_t> &configs) {
   return _meter->set_rates(configs);
 }
 
+void PSA_Meter::reset_state() {
+  _meter->reset_state();
+}
+
 BM_REGISTER_EXTERN_W_NAME(Meter, PSA_Meter);
 BM_REGISTER_EXTERN_W_NAME_METHOD(Meter, PSA_Meter, execute, const Data &,
                                  Data &);

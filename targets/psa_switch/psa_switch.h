@@ -119,16 +119,17 @@ class PsaSwitch : public Switch {
   void set_transmit_fn(TransmitFn fn);
 
   // overriden interfaces
+  // The object returned by get_extern_instance() holds the lock of the context,
+  // so that reset_state() cannot run in the middle of these calls.
   Counter::CounterErrorCode
   read_counters(cxt_id_t cxt_id,
                 const std::string &counter_name,
                 size_t index,
                 MatchTableAbstract::counter_value_t *bytes,
                 MatchTableAbstract::counter_value_t *packets) override {
-    auto *context = get_context(cxt_id);
-    auto *ex = context->get_extern_instance(counter_name).get();
-    if (!ex) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-    auto *counter = static_cast<PSA_Counter*>(ex);
+    auto ex = get_context(cxt_id)->get_extern_instance(counter_name);
+    auto *counter = static_cast<PSA_Counter*>(ex.get());
+    if (!counter) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
     if (index >= counter->size())
       return Counter::CounterErrorCode::INVALID_INDEX;
     counter->get_counter(index).query_counter(bytes, packets);
@@ -141,10 +142,9 @@ class PsaSwitch : public Switch {
                  size_t index,
                  MatchTableAbstract::counter_value_t bytes,
                  MatchTableAbstract::counter_value_t packets) override {
-    auto *context = get_context(cxt_id);
-    auto *ex = context->get_extern_instance(counter_name).get();
-    if (!ex) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-    auto *counter = static_cast<PSA_Counter*>(ex);
+    auto ex = get_context(cxt_id)->get_extern_instance(counter_name);
+    auto *counter = static_cast<PSA_Counter*>(ex.get());
+    if (!counter) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
     if (index >= counter->size())
       return Counter::CounterErrorCode::INVALID_INDEX;
     counter->get_counter(index).write_counter(bytes, packets);
@@ -154,10 +154,9 @@ class PsaSwitch : public Switch {
   Counter::CounterErrorCode
   reset_counters(cxt_id_t cxt_id,
                  const std::string &counter_name) override {
-    Context *context = get_context(cxt_id);
-    ExternType *ex = context->get_extern_instance(counter_name).get();
-    if (!ex) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-    PSA_Counter *counter = static_cast<PSA_Counter*>(ex);
+    auto ex = get_context(cxt_id)->get_extern_instance(counter_name);
+    auto *counter = static_cast<PSA_Counter*>(ex.get());
+    if (!counter) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
     return counter->reset_counters();
   }
 
@@ -165,10 +164,11 @@ class PsaSwitch : public Switch {
   meter_array_set_rates(
       cxt_id_t cxt_id, const std::string &meter_name,
       const std::vector<Meter::rate_config_t> &configs) override {
-    auto *context = get_context(cxt_id);
-    auto *ex = context->get_extern_instance(meter_name).get();
-    if (!ex) return Meter::MeterErrorCode::INVALID_METER_NAME;
-    auto *meter = static_cast<PSA_Meter*>(ex);
+    auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
+    auto *meter = static_cast<PSA_Meter*>(ex.get());
+    if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
+    // A packet thread holds this lock while it runs Meter.execute()
+    auto lock = meter->_unique_lock();
     meter->set_rates(configs);
     return Meter::MeterErrorCode::SUCCESS;
   }
@@ -177,12 +177,13 @@ class PsaSwitch : public Switch {
   meter_set_rates(cxt_id_t cxt_id,
                   const std::string &meter_name, size_t idx,
                   const std::vector<Meter::rate_config_t> &configs) override {
-    auto *context = get_context(cxt_id);
-    auto *ex = context->get_extern_instance(meter_name).get();
-    if (!ex) return Meter::MeterErrorCode::INVALID_METER_NAME;
-    auto *meter = static_cast<PSA_Meter*>(ex);
+    auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
+    auto *meter = static_cast<PSA_Meter*>(ex.get());
+    if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
     if (idx >= meter->size())
       return Meter::MeterErrorCode::INVALID_INDEX;
+    // A packet thread holds this lock while it runs Meter.execute()
+    auto lock = meter->_unique_lock();
     meter->get_meter(idx).set_rates(configs);
     return Meter::MeterErrorCode::SUCCESS;
   }
@@ -191,10 +192,9 @@ class PsaSwitch : public Switch {
   meter_get_rates(cxt_id_t cxt_id,
                   const std::string &meter_name, size_t idx,
                   std::vector<Meter::rate_config_t> *configs) override {
-    auto *context = get_context(cxt_id);
-    auto *ex = context->get_extern_instance(meter_name).get();
-    if (!ex) return Meter::MeterErrorCode::INVALID_METER_NAME;
-    auto *meter = static_cast<PSA_Meter*>(ex);
+    auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
+    auto *meter = static_cast<PSA_Meter*>(ex.get());
+    if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
     if (idx >= meter->size())
       return Meter::MeterErrorCode::INVALID_INDEX;
     auto conf_vec = meter->get_meter(idx).get_rates();

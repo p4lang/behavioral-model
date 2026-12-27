@@ -1,0 +1,948 @@
+{
+  "header_types" : [
+    {
+      "name" : "ethernet_t",
+      "id" : 0,
+      "fields" : [
+        ["dst_addr", 48, false],
+        ["src_addr", 48, false],
+        ["ether_type", 16, false]
+      ]
+    },
+    {
+      "name" : "psa_ingress_output_metadata_t",
+      "id" : 1,
+      "fields" : [
+        ["class_of_service", 8, false],
+        ["clone", 1, false],
+        ["clone_session_id", 16, false],
+        ["drop", 1, false],
+        ["resubmit", 1, false],
+        ["multicast_group", 32, false],
+        ["egress_port", 32, false],
+        ["_padding", 5, false]
+      ]
+    },
+    {
+      "name" : "psa_egress_output_metadata_t",
+      "id" : 2,
+      "fields" : [
+        ["clone", 1, false],
+        ["clone_session_id", 16, false],
+        ["drop", 1, false],
+        ["_padding_0", 6, false]
+      ]
+    },
+    {
+      "name" : "psa_egress_deparser_input_metadata_t",
+      "id" : 3,
+      "fields" : [
+        ["egress_port", 32, false]
+      ]
+    },
+    {
+      "name" : "psa_ingress_parser_input_metadata_t",
+      "id" : 4,
+      "fields" : [
+        ["ingress_port", 32, false],
+        ["packet_path", 32, false]
+      ]
+    },
+    {
+      "name" : "psa_ingress_input_metadata_t",
+      "id" : 5,
+      "fields" : [
+        ["ingress_port", 32, false],
+        ["packet_path", 32, false],
+        ["ingress_timestamp", 64, false],
+        ["parser_error", 32, false]
+      ]
+    },
+    {
+      "name" : "psa_egress_parser_input_metadata_t",
+      "id" : 6,
+      "fields" : [
+        ["egress_port", 32, false],
+        ["packet_path", 32, false]
+      ]
+    },
+    {
+      "name" : "psa_egress_input_metadata_t",
+      "id" : 7,
+      "fields" : [
+        ["class_of_service", 8, false],
+        ["egress_port", 32, false],
+        ["packet_path", 32, false],
+        ["instance", 16, false],
+        ["egress_timestamp", 64, false],
+        ["parser_error", 32, false]
+      ]
+    },
+    {
+      "name" : "scalars_t",
+      "id" : 8,
+      "fields" : [
+        ["tmp", 8, false],
+        ["tmp_0", 8, false],
+        ["color_0", 32, false],
+        ["psa_ingress_output_metadata_t.class_of_service", 8, false],
+        ["psa_ingress_output_metadata_t.clone", 1, false],
+        ["psa_ingress_output_metadata_t.clone_session_id", 16, false],
+        ["psa_ingress_output_metadata_t.drop", 1, false],
+        ["psa_ingress_output_metadata_t.resubmit", 1, false],
+        ["psa_ingress_output_metadata_t.multicast_group", 32, false],
+        ["psa_ingress_output_metadata_t.egress_port", 32, false],
+        ["psa_egress_output_metadata_t.clone", 1, false],
+        ["psa_egress_output_metadata_t.clone_session_id", 16, false],
+        ["psa_egress_output_metadata_t.drop", 1, false],
+        ["psa_egress_deparser_input_metadata_t.egress_port", 32, false],
+        ["psa_ingress_parser_input_metadata_t.ingress_port", 32, false],
+        ["psa_ingress_parser_input_metadata_t.packet_path", 32, false],
+        ["psa_ingress_input_metadata_t.ingress_port", 32, false],
+        ["psa_ingress_input_metadata_t.packet_path", 32, false],
+        ["psa_ingress_input_metadata_t.ingress_timestamp", 64, false],
+        ["psa_ingress_input_metadata_t.parser_error", 32, false],
+        ["psa_egress_parser_input_metadata_t.egress_port", 32, false],
+        ["psa_egress_parser_input_metadata_t.packet_path", 32, false],
+        ["psa_egress_input_metadata_t.class_of_service", 8, false],
+        ["psa_egress_input_metadata_t.egress_port", 32, false],
+        ["psa_egress_input_metadata_t.packet_path", 32, false],
+        ["psa_egress_input_metadata_t.instance", 16, false],
+        ["psa_egress_input_metadata_t.egress_timestamp", 64, false],
+        ["psa_egress_input_metadata_t.parser_error", 32, false],
+        ["_padding_1", 3, false]
+      ]
+    }
+  ],
+  "headers" : [
+    {
+      "name" : "ethernet",
+      "id" : 0,
+      "header_type" : "ethernet_t",
+      "metadata" : false,
+      "pi_omit" : true
+    },
+    {
+      "name" : "psa_ingress_output_metadata",
+      "id" : 1,
+      "header_type" : "psa_ingress_output_metadata_t",
+      "metadata" : true,
+      "pi_omit" : true
+    },
+    {
+      "name" : "psa_egress_output_metadata",
+      "id" : 2,
+      "header_type" : "psa_egress_output_metadata_t",
+      "metadata" : true,
+      "pi_omit" : true
+    },
+    {
+      "name" : "psa_egress_deparser_input_metadata",
+      "id" : 3,
+      "header_type" : "psa_egress_deparser_input_metadata_t",
+      "metadata" : true,
+      "pi_omit" : true
+    },
+    {
+      "name" : "psa_ingress_parser_input_metadata",
+      "id" : 4,
+      "header_type" : "psa_ingress_parser_input_metadata_t",
+      "metadata" : true,
+      "pi_omit" : true
+    },
+    {
+      "name" : "psa_ingress_input_metadata",
+      "id" : 5,
+      "header_type" : "psa_ingress_input_metadata_t",
+      "metadata" : true,
+      "pi_omit" : true
+    },
+    {
+      "name" : "psa_egress_parser_input_metadata",
+      "id" : 6,
+      "header_type" : "psa_egress_parser_input_metadata_t",
+      "metadata" : true,
+      "pi_omit" : true
+    },
+    {
+      "name" : "psa_egress_input_metadata",
+      "id" : 7,
+      "header_type" : "psa_egress_input_metadata_t",
+      "metadata" : true,
+      "pi_omit" : true
+    },
+    {
+      "name" : "scalars",
+      "id" : 8,
+      "header_type" : "scalars_t",
+      "metadata" : true,
+      "pi_omit" : true
+    }
+  ],
+  "header_stacks" : [],
+  "header_union_types" : [],
+  "header_unions" : [],
+  "header_union_stacks" : [],
+  "field_lists" : [],
+  "errors" : [
+    ["NoError", 0],
+    ["PacketTooShort", 1],
+    ["NoMatch", 2],
+    ["StackOutOfBounds", 3],
+    ["HeaderTooShort", 4],
+    ["ParserTimeout", 5],
+    ["ParserInvalidArgument", 6]
+  ],
+  "enums" : [
+    {
+      "name" : "PSA_PacketPath_t",
+      "entries" : [
+        ["NORMAL", 0],
+        ["NORMAL_UNICAST", 1],
+        ["NORMAL_MULTICAST", 2],
+        ["CLONE_I2E", 3],
+        ["CLONE_E2E", 4],
+        ["RESUBMIT", 5],
+        ["RECIRCULATE", 6]
+      ]
+    },
+    {
+      "name" : "PSA_MeterColor_t",
+      "entries" : [
+        ["RED", 0],
+        ["GREEN", 1],
+        ["YELLOW", 2]
+      ]
+    }
+  ],
+  "parsers" : [
+    {
+      "name" : "ingress_parser",
+      "id" : 0,
+      "init_state" : "start",
+      "parse_states" : [
+        {
+          "name" : "start",
+          "id" : 0,
+          "parser_ops" : [
+            {
+              "parameters" : [
+                {
+                  "type" : "regular",
+                  "value" : "ethernet"
+                }
+              ],
+              "op" : "extract"
+            }
+          ],
+          "transitions" : [
+            {
+              "type" : "default",
+              "value" : null,
+              "mask" : null,
+              "next_state" : null
+            }
+          ],
+          "transition_key" : []
+        }
+      ]
+    },
+    {
+      "name" : "egress_parser",
+      "id" : 1,
+      "init_state" : "start",
+      "parse_states" : [
+        {
+          "name" : "start",
+          "id" : 1,
+          "parser_ops" : [
+            {
+              "parameters" : [
+                {
+                  "type" : "regular",
+                  "value" : "ethernet"
+                }
+              ],
+              "op" : "extract"
+            }
+          ],
+          "transitions" : [
+            {
+              "type" : "default",
+              "value" : null,
+              "mask" : null,
+              "next_state" : null
+            }
+          ],
+          "transition_key" : []
+        }
+      ]
+    }
+  ],
+  "parse_vsets" : [],
+  "deparsers" : [
+    {
+      "name" : "ingress_deparser",
+      "id" : 0,
+      "source_info" : {
+        "filename" : "psa-counter-meter.p4",
+        "line" : 81,
+        "column" : 8,
+        "source_fragment" : "IngressDeparserImpl"
+      },
+      "order" : ["ethernet"],
+      "primitives" : []
+    },
+    {
+      "name" : "egress_deparser",
+      "id" : 1,
+      "source_info" : {
+        "filename" : "psa-counter-meter.p4",
+        "line" : 93,
+        "column" : 8,
+        "source_fragment" : "EgressDeparserImpl"
+      },
+      "order" : ["ethernet"],
+      "primitives" : []
+    }
+  ],
+  "meter_arrays" : [],
+  "counter_arrays" : [
+    {
+      "name" : "cIngress.c",
+      "id" : 0,
+      "source_info" : {
+        "filename" : "psa-counter-meter.p4",
+        "line" : 44,
+        "column" : 69,
+        "source_fragment" : "c"
+      },
+      "size" : 4,
+      "is_direct" : false
+    }
+  ],
+  "register_arrays" : [],
+  "calculations" : [],
+  "learn_lists" : [],
+  "actions" : [
+    {
+      "name" : "send_to_port",
+      "id" : 0,
+      "runtime_data" : [],
+      "primitives" : [
+        {
+          "op" : "assign",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["psa_ingress_output_metadata", "drop"]
+            },
+            {
+              "type" : "expression",
+              "value" : {
+                "type" : "expression",
+                "value" : {
+                  "op" : "b2d",
+                  "left" : null,
+                  "right" : {
+                    "type" : "bool",
+                    "value" : false
+                  }
+                }
+              }
+            }
+          ],
+          "source_info" : {
+            "filename" : "/p4c/p4include/bmv2/psa.p4",
+            "line" : 424,
+            "column" : 16,
+            "source_fragment" : "false; ..."
+          }
+        },
+        {
+          "op" : "assign",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["psa_ingress_output_metadata", "multicast_group"]
+            },
+            {
+              "type" : "hexstr",
+              "value" : "0x00000000"
+            }
+          ],
+          "source_info" : {
+            "filename" : "/p4c/p4include/bmv2/psa.p4",
+            "line" : 425,
+            "column" : 46,
+            "source_fragment" : "0; ..."
+          }
+        },
+        {
+          "op" : "assign",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["psa_ingress_output_metadata", "egress_port"]
+            },
+            {
+              "type" : "hexstr",
+              "value" : "0x00000001"
+            }
+          ],
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 57,
+            "column" : 21,
+            "source_fragment" : "ostd, (PortId_t) 1"
+          }
+        }
+      ]
+    },
+    {
+      "name" : "psacountermeter51",
+      "id" : 1,
+      "runtime_data" : [],
+      "primitives" : [
+        {
+          "op" : "assign",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["ethernet", "src_addr"]
+            },
+            {
+              "type" : "expression",
+              "value" : {
+                "type" : "expression",
+                "value" : {
+                  "op" : "&",
+                  "left" : {
+                    "type" : "field",
+                    "value" : ["ethernet", "src_addr"]
+                  },
+                  "right" : {
+                    "type" : "hexstr",
+                    "value" : "0xffffffffff00"
+                  }
+                }
+              }
+            }
+          ],
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 51,
+            "column" : 12,
+            "source_fragment" : "hdr.ethernet.src_addr[7:0] ="
+          }
+        }
+      ]
+    },
+    {
+      "name" : "psacountermeter53",
+      "id" : 2,
+      "runtime_data" : [],
+      "primitives" : [
+        {
+          "op" : "assign",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["ethernet", "src_addr"]
+            },
+            {
+              "type" : "expression",
+              "value" : {
+                "type" : "expression",
+                "value" : {
+                  "op" : "|",
+                  "left" : {
+                    "type" : "expression",
+                    "value" : {
+                      "op" : "&",
+                      "left" : {
+                        "type" : "field",
+                        "value" : ["ethernet", "src_addr"]
+                      },
+                      "right" : {
+                        "type" : "hexstr",
+                        "value" : "0xffffffffff00"
+                      }
+                    }
+                  },
+                  "right" : {
+                    "type" : "hexstr",
+                    "value" : "0x000000000001"
+                  }
+                }
+              }
+            }
+          ],
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 53,
+            "column" : 12,
+            "source_fragment" : "hdr.ethernet.src_addr[7:0] = 1"
+          }
+        }
+      ]
+    },
+    {
+      "name" : "psacountermeter55",
+      "id" : 3,
+      "runtime_data" : [],
+      "primitives" : [
+        {
+          "op" : "assign",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["ethernet", "src_addr"]
+            },
+            {
+              "type" : "expression",
+              "value" : {
+                "type" : "expression",
+                "value" : {
+                  "op" : "|",
+                  "left" : {
+                    "type" : "expression",
+                    "value" : {
+                      "op" : "&",
+                      "left" : {
+                        "type" : "field",
+                        "value" : ["ethernet", "src_addr"]
+                      },
+                      "right" : {
+                        "type" : "hexstr",
+                        "value" : "0xffffffffff00"
+                      }
+                    }
+                  },
+                  "right" : {
+                    "type" : "hexstr",
+                    "value" : "0x000000000002"
+                  }
+                }
+              }
+            }
+          ],
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 55,
+            "column" : 12,
+            "source_fragment" : "hdr.ethernet.src_addr[7:0] = 2"
+          }
+        }
+      ]
+    },
+    {
+      "name" : "psacountermeter48",
+      "id" : 4,
+      "runtime_data" : [],
+      "primitives" : [
+        {
+          "op" : "assign",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["scalars", "tmp"]
+            },
+            {
+              "type" : "expression",
+              "value" : {
+                "type" : "expression",
+                "value" : {
+                  "op" : "&",
+                  "left" : {
+                    "type" : "field",
+                    "value" : ["ethernet", "dst_addr"]
+                  },
+                  "right" : {
+                    "type" : "hexstr",
+                    "value" : "0xff"
+                  }
+                }
+              }
+            }
+          ],
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 48,
+            "column" : 16,
+            "source_fragment" : "hdr.ethernet.dst_addr[7:0]"
+          }
+        },
+        {
+          "op" : "_Counter_count",
+          "parameters" : [
+            {
+              "type" : "extern",
+              "value" : "cIngress.c"
+            },
+            {
+              "type" : "field",
+              "value" : ["scalars", "tmp"]
+            }
+          ],
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 48,
+            "column" : 8,
+            "source_fragment" : "c.count(hdr.ethernet.dst_addr[7:0])"
+          }
+        },
+        {
+          "op" : "assign",
+          "parameters" : [
+            {
+              "type" : "field",
+              "value" : ["scalars", "tmp_0"]
+            },
+            {
+              "type" : "expression",
+              "value" : {
+                "type" : "expression",
+                "value" : {
+                  "op" : "&",
+                  "left" : {
+                    "type" : "field",
+                    "value" : ["ethernet", "dst_addr"]
+                  },
+                  "right" : {
+                    "type" : "hexstr",
+                    "value" : "0xff"
+                  }
+                }
+              }
+            }
+          ],
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 49,
+            "column" : 43,
+            "source_fragment" : "hdr.ethernet.dst_addr[7:0]"
+          }
+        },
+        {
+          "op" : "_Meter_execute",
+          "parameters" : [
+            {
+              "type" : "extern",
+              "value" : "cIngress.m"
+            },
+            {
+              "type" : "field",
+              "value" : ["scalars", "tmp_0"]
+            },
+            {
+              "type" : "field",
+              "value" : ["scalars", "color_0"]
+            }
+          ],
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 49,
+            "column" : 33,
+            "source_fragment" : "m.execute(hdr.ethernet.dst_addr[7:0])"
+          }
+        }
+      ]
+    }
+  ],
+  "pipelines" : [
+    {
+      "name" : "ingress",
+      "id" : 0,
+      "source_info" : {
+        "filename" : "psa-counter-meter.p4",
+        "line" : 40,
+        "column" : 8,
+        "source_fragment" : "cIngress"
+      },
+      "init_table" : "tbl_psacountermeter48",
+      "tables" : [
+        {
+          "name" : "tbl_psacountermeter48",
+          "id" : 0,
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 48,
+            "column" : 8,
+            "source_fragment" : "c.count(hdr.ethernet.dst_addr[7:0]); ..."
+          },
+          "key" : [],
+          "match_type" : "exact",
+          "type" : "simple",
+          "max_size" : 1024,
+          "with_counters" : false,
+          "support_timeout" : false,
+          "direct_meters" : null,
+          "action_ids" : [4],
+          "actions" : ["psacountermeter48"],
+          "base_default_next" : "node_3",
+          "next_tables" : {
+            "psacountermeter48" : "node_3"
+          },
+          "default_entry" : {
+            "action_id" : 4,
+            "action_const" : true,
+            "action_data" : [],
+            "action_entry_const" : true
+          }
+        },
+        {
+          "name" : "tbl_psacountermeter51",
+          "id" : 1,
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 51,
+            "column" : 39,
+            "source_fragment" : "="
+          },
+          "key" : [],
+          "match_type" : "exact",
+          "type" : "simple",
+          "max_size" : 1024,
+          "with_counters" : false,
+          "support_timeout" : false,
+          "direct_meters" : null,
+          "action_ids" : [1],
+          "actions" : ["psacountermeter51"],
+          "base_default_next" : "tbl_send_to_port",
+          "next_tables" : {
+            "psacountermeter51" : "tbl_send_to_port"
+          },
+          "default_entry" : {
+            "action_id" : 1,
+            "action_const" : true,
+            "action_data" : [],
+            "action_entry_const" : true
+          }
+        },
+        {
+          "name" : "tbl_psacountermeter53",
+          "id" : 2,
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 53,
+            "column" : 39,
+            "source_fragment" : "="
+          },
+          "key" : [],
+          "match_type" : "exact",
+          "type" : "simple",
+          "max_size" : 1024,
+          "with_counters" : false,
+          "support_timeout" : false,
+          "direct_meters" : null,
+          "action_ids" : [2],
+          "actions" : ["psacountermeter53"],
+          "base_default_next" : "tbl_send_to_port",
+          "next_tables" : {
+            "psacountermeter53" : "tbl_send_to_port"
+          },
+          "default_entry" : {
+            "action_id" : 2,
+            "action_const" : true,
+            "action_data" : [],
+            "action_entry_const" : true
+          }
+        },
+        {
+          "name" : "tbl_psacountermeter55",
+          "id" : 3,
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 55,
+            "column" : 39,
+            "source_fragment" : "="
+          },
+          "key" : [],
+          "match_type" : "exact",
+          "type" : "simple",
+          "max_size" : 1024,
+          "with_counters" : false,
+          "support_timeout" : false,
+          "direct_meters" : null,
+          "action_ids" : [3],
+          "actions" : ["psacountermeter55"],
+          "base_default_next" : "tbl_send_to_port",
+          "next_tables" : {
+            "psacountermeter55" : "tbl_send_to_port"
+          },
+          "default_entry" : {
+            "action_id" : 3,
+            "action_const" : true,
+            "action_data" : [],
+            "action_entry_const" : true
+          }
+        },
+        {
+          "name" : "tbl_send_to_port",
+          "id" : 4,
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 57,
+            "column" : 8,
+            "source_fragment" : "send_to_port(ostd, (PortId_t) 1)"
+          },
+          "key" : [],
+          "match_type" : "exact",
+          "type" : "simple",
+          "max_size" : 1024,
+          "with_counters" : false,
+          "support_timeout" : false,
+          "direct_meters" : null,
+          "action_ids" : [0],
+          "actions" : ["send_to_port"],
+          "base_default_next" : null,
+          "next_tables" : {
+            "send_to_port" : null
+          },
+          "default_entry" : {
+            "action_id" : 0,
+            "action_const" : true,
+            "action_data" : [],
+            "action_entry_const" : true
+          }
+        }
+      ],
+      "action_profiles" : [],
+      "conditionals" : [
+        {
+          "name" : "node_3",
+          "id" : 0,
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 50,
+            "column" : 12,
+            "source_fragment" : "color == PSA_MeterColor_t.RED"
+          },
+          "expression" : {
+            "type" : "expression",
+            "value" : {
+              "op" : "==",
+              "left" : {
+                "type" : "field",
+                "value" : ["scalars", "color_0"]
+              },
+              "right" : {
+                "type" : "hexstr",
+                "value" : "0x00000000"
+              }
+            }
+          },
+          "true_next" : "tbl_psacountermeter51",
+          "false_next" : "node_5"
+        },
+        {
+          "name" : "node_5",
+          "id" : 1,
+          "source_info" : {
+            "filename" : "psa-counter-meter.p4",
+            "line" : 52,
+            "column" : 19,
+            "source_fragment" : "color == PSA_MeterColor_t.GREEN"
+          },
+          "expression" : {
+            "type" : "expression",
+            "value" : {
+              "op" : "==",
+              "left" : {
+                "type" : "field",
+                "value" : ["scalars", "color_0"]
+              },
+              "right" : {
+                "type" : "hexstr",
+                "value" : "0x00000001"
+              }
+            }
+          },
+          "true_next" : "tbl_psacountermeter53",
+          "false_next" : "tbl_psacountermeter55"
+        }
+      ]
+    },
+    {
+      "name" : "egress",
+      "id" : 1,
+      "source_info" : {
+        "filename" : "psa-counter-meter.p4",
+        "line" : 74,
+        "column" : 8,
+        "source_fragment" : "cEgress"
+      },
+      "init_table" : null,
+      "tables" : [],
+      "action_profiles" : [],
+      "conditionals" : []
+    }
+  ],
+  "checksums" : [],
+  "force_arith" : [],
+  "extern_instances" : [
+    {
+      "name" : "cIngress.c",
+      "id" : 0,
+      "type" : "Counter",
+      "source_info" : {
+        "filename" : "psa-counter-meter.p4",
+        "line" : 44,
+        "column" : 69,
+        "source_fragment" : "c"
+      },
+      "attribute_values" : [
+        {
+          "name" : "n_counters",
+          "type" : "hexstr",
+          "value" : "0x00000004"
+        },
+        {
+          "name" : "type",
+          "type" : "hexstr",
+          "value" : "0x2"
+        }
+      ]
+    },
+    {
+      "name" : "cIngress.m",
+      "id" : 1,
+      "type" : "Meter",
+      "source_info" : {
+        "filename" : "psa-counter-meter.p4",
+        "line" : 45,
+        "column" : 46,
+        "source_fragment" : "m"
+      },
+      "attribute_values" : [
+        {
+          "name" : "is_direct",
+          "type" : "hexstr",
+          "value" : 0
+        },
+        {
+          "name" : "n_meters",
+          "type" : "hexstr",
+          "value" : "0x00000004"
+        },
+        {
+          "name" : "rate_count",
+          "type" : "hexstr",
+          "value" : 2
+        },
+        {
+          "name" : "type",
+          "type" : "string",
+          "value" : "packets"
+        }
+      ]
+    }
+  ],
+  "field_aliases" : [],
+  "program" : "psa-counter-meter.p4",
+  "__meta__" : {
+    "version" : [2, 23],
+    "compiler" : "https://github.com/p4lang/p4c"
+  }
+}

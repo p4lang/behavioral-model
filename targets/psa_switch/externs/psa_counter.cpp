@@ -41,6 +41,10 @@ Counter::CounterErrorCode PSA_Counter::reset_counters() {
   return _counter->reset_counters();
 }
 
+void PSA_Counter::reset_state() {
+  _counter->reset_state();
+}
+
 BM_REGISTER_EXTERN_W_NAME(Counter, PSA_Counter);
 BM_REGISTER_EXTERN_W_NAME_METHOD(Counter, PSA_Counter, count, const Data &);
 
