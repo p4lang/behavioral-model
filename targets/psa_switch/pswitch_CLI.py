@@ -17,6 +17,8 @@ import sys
 import os
 
 from pswitch_runtime import PsaSwitch
+from pswitch_runtime.ttypes import InvalidMirroringOperation
+from pswitch_runtime.ttypes import MirroringOperationErrorCode
 from pswitch_runtime.ttypes import MirroringSessionConfig
 
 def handle_bad_input(f):
@@ -64,8 +66,9 @@ class PsaSwitchAPI(runtime_CLI.RuntimeAPI):
 
     @handle_bad_input
     def do_mirroring_add(self, line):
-        "Add mirroring mapping: mirroring_add <mirror_id> <egress_port>"
+        "Add mirroring session to unicast port: mirroring_add <mirror_id> <egress_port>"
         args = line.split()
+        self.exactly_n_args(args, 2)
         mirror_id = self.parse_int(args[0], "mirror_id")
         egress_port = self.parse_int(args[1], "egress_port")
         config = MirroringSessionConfig(port=egress_port)
@@ -84,9 +87,11 @@ class PsaSwitchAPI(runtime_CLI.RuntimeAPI):
 
     @handle_bad_input
     def do_mirroring_delete(self, line):
-        "Delete mirroring mapping: mirroring_delete <mirror_id>"
-        mirror_id = self.parse_int(line, "mirror_id")
-        self.pswitch_client.mirroring_mapping_delete(mirror_id)
+        "Delete mirroring session: mirroring_delete <mirror_id>"
+        args = line.split()
+        self.exactly_n_args(args, 1)
+        mirror_id = self.parse_int(args[0], "mirror_id")
+        self.pswitch_client.mirroring_session_delete(mirror_id)
 
     @handle_bad_input
     def do_mirroring_get(self, line):
