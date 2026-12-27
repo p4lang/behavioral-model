@@ -11,6 +11,7 @@
 #
 
 import runtime_CLI
+from runtime_CLI import UIn_Error
 
 from functools import wraps
 import sys
@@ -47,9 +48,11 @@ class PsaSwitchAPI(runtime_CLI.RuntimeAPI):
         depth = self.parse_int(args[0], "nb_pkts")
         if len(args) > 1:
             port = self.parse_int(args[1], "egress_port")
-            self.pswitch_client.set_egress_queue_depth(port, depth)
+            ret = self.pswitch_client.set_egress_queue_depth(port, depth)
         else:
-            self.pswitch_client.set_all_egress_queue_depths(depth)
+            ret = self.pswitch_client.set_all_egress_queue_depths(depth)
+        if ret != 0:
+            raise UIn_Error("Failed to set queue depth (return code {})".format(ret))
 
     @handle_bad_input
     def do_set_queue_rate(self, line):
@@ -58,9 +61,11 @@ class PsaSwitchAPI(runtime_CLI.RuntimeAPI):
         rate = self.parse_int(args[0], "rate_pps")
         if len(args) > 1:
             port = self.parse_int(args[1], "egress_port")
-            self.pswitch_client.set_egress_queue_rate(port, rate)
+            ret = self.pswitch_client.set_egress_queue_rate(port, rate)
         else:
-            self.pswitch_client.set_all_egress_queue_rates(rate)
+            ret = self.pswitch_client.set_all_egress_queue_rates(rate)
+        if ret != 0:
+            raise UIn_Error("Failed to set queue rate (return code {})".format(ret))
 
     @handle_bad_input
     def do_mirroring_add(self, line):

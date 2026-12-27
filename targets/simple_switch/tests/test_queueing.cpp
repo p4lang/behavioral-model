@@ -228,3 +228,11 @@ TEST_F(SimpleSwitch_QueueingP4, QueueingAdvanced) {
   // when last packet leaves queue, it is empty
   ASSERT_EQ(0, deq_qdepths.back());
 }
+
+TEST_F(SimpleSwitch_QueueingP4, QueueingInvalidPriority) {
+  // The switch has one priority queue per port, so only priority 0 is valid.
+  ASSERT_EQ(-1, test_switch->set_egress_priority_queue_depth(0, 1, 64));
+  ASSERT_EQ(-1, test_switch->set_egress_priority_queue_rate(0, 1, 100));
+  ASSERT_EQ(0, test_switch->set_egress_priority_queue_depth(0, 0, 64));
+  ASSERT_EQ(0, test_switch->set_egress_priority_queue_rate(0, 0, 100));
+}

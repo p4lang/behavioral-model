@@ -98,19 +98,35 @@ class SimpleSwitchHandler : virtual public SimpleSwitchIf {
                                           const int32_t priority,
                                           const int32_t depth_pkts) {
     bm::Logger::get()->trace("set_egress_priority_queue_depth");
+    if (port_num < 0 || priority < 0 || depth_pkts < 0) {
+      bm::Logger::get()->error(
+          "Invalid negative argument for set_egress_priority_queue_depth");
+      return -1;
+    }
     return switch_->set_egress_priority_queue_depth(
-        port_num, priority, static_cast<uint32_t>(depth_pkts));
+        static_cast<size_t>(port_num), static_cast<size_t>(priority),
+        static_cast<uint32_t>(depth_pkts));
   }
 
   int32_t set_egress_queue_depth(const int32_t port_num,
                                  const int32_t depth_pkts) {
     bm::Logger::get()->trace("set_egress_queue_depth");
-    return switch_->set_egress_queue_depth(port_num,
+    if (port_num < 0 || depth_pkts < 0) {
+      bm::Logger::get()->error(
+          "Invalid negative argument for set_egress_queue_depth");
+      return -1;
+    }
+    return switch_->set_egress_queue_depth(static_cast<size_t>(port_num),
                                            static_cast<uint32_t>(depth_pkts));
   }
 
   int32_t set_all_egress_queue_depths(const int32_t depth_pkts) {
     bm::Logger::get()->trace("set_all_egress_queue_depths");
+    if (depth_pkts < 0) {
+      bm::Logger::get()->error(
+          "Invalid negative argument for set_all_egress_queue_depths");
+      return -1;
+    }
     return switch_->set_all_egress_queue_depths(
         static_cast<uint32_t>(depth_pkts));
   }
@@ -119,19 +135,35 @@ class SimpleSwitchHandler : virtual public SimpleSwitchIf {
                                          const int32_t priority,
                                          const int64_t rate_pps) {
     bm::Logger::get()->trace("set_egress_priority_queue_rate");
+    if (port_num < 0 || priority < 0 || rate_pps < 0) {
+      bm::Logger::get()->error(
+          "Invalid negative argument for set_egress_priority_queue_rate");
+      return -1;
+    }
     return switch_->set_egress_priority_queue_rate(
-        port_num, priority, static_cast<uint64_t>(rate_pps));
+        static_cast<size_t>(port_num), static_cast<size_t>(priority),
+        static_cast<uint64_t>(rate_pps));
   }
 
   int32_t set_egress_queue_rate(const int32_t port_num,
                                 const int64_t rate_pps) {
     bm::Logger::get()->trace("set_egress_queue_rate");
-    return switch_->set_egress_queue_rate(port_num,
+    if (port_num < 0 || rate_pps < 0) {
+      bm::Logger::get()->error(
+          "Invalid negative argument for set_egress_queue_rate");
+      return -1;
+    }
+    return switch_->set_egress_queue_rate(static_cast<size_t>(port_num),
                                           static_cast<uint64_t>(rate_pps));
   }
 
   int32_t set_all_egress_queue_rates(const int64_t rate_pps) {
     bm::Logger::get()->trace("set_all_egress_queue_rates");
+    if (rate_pps < 0) {
+      bm::Logger::get()->error(
+          "Invalid negative argument for set_all_egress_queue_rates");
+      return -1;
+    }
     return switch_->set_all_egress_queue_rates(static_cast<uint64_t>(rate_pps));
   }
 

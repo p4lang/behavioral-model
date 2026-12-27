@@ -326,6 +326,11 @@ SimpleSwitch::mirroring_get_session(mirror_id_t mirror_id,
 int
 SimpleSwitch::set_egress_priority_queue_depth(size_t port, size_t priority,
                                               const size_t depth_pkts) {
+  if (priority >= nb_queues_per_port) {
+    bm::Logger::get()->error("Priority {} out of range for egress queue depth",
+                             priority);
+    return -1;
+  }
   egress_buffers.set_capacity(port, priority, depth_pkts);
   return 0;
 }
@@ -345,6 +350,11 @@ SimpleSwitch::set_all_egress_queue_depths(const size_t depth_pkts) {
 int
 SimpleSwitch::set_egress_priority_queue_rate(size_t port, size_t priority,
                                              const uint64_t rate_pps) {
+  if (priority >= nb_queues_per_port) {
+    bm::Logger::get()->error("Priority {} out of range for egress queue rate",
+                             priority);
+    return -1;
+  }
   egress_buffers.set_rate(port, priority, rate_pps);
   return 0;
 }
