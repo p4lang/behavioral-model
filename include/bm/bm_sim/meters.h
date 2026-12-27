@@ -35,6 +35,7 @@
 #include <algorithm>
 
 #include <cassert>
+#include <cmath>
 
 #include "named_p4object.h"
 
@@ -96,6 +97,8 @@ class Meter {
 
   // the rate configs must be sorted from smaller rate to higher rate
   // in the 2 rate meter case: {CIR, PIR}
+  // they must also be finite and not negative
+  // if an error is returned, the meter is unchanged
 
   // this is probably a total overkill, but I am entitled to my fun. set_rates
   // accepts a vector, an initializer list, or any Random Accces Iterator pair.
@@ -115,11 +118,16 @@ class Meter {
     assert(n >= 0);
     auto lock = unique_lock();
     if (static_cast<size_t>(n) != rates.size()) return BAD_RATES_LIST;
-    size_t idx = 0;
+    // check all the rates before changing any of them
+    double prev_info_rate = 0;
     for (auto it = first; it < last; ++it) {
-      MeterErrorCode rc = set_rate(idx++, *it);
-      if (rc != SUCCESS) return rc;
+      const rate_config_t &config = *it;
+      if (!std::isfinite(config.info_rate) || config.info_rate < prev_info_rate)
+        return INVALID_INFO_RATE_VALUE;
+      prev_info_rate = config.info_rate;
     }
+    size_t idx = 0;
+    for (auto it = first; it < last; ++it) set_rate(idx++, *it);
     std::reverse(rates.begin(), rates.end());
     configured = true;
     return SUCCESS;
@@ -177,7 +185,7 @@ class Meter {
   };
 
  private:
-  MeterErrorCode set_rate(size_t idx, const rate_config_t &config);
+  void set_rate(size_t idx, const rate_config_t &config);
 
  private:
   MeterType type;
@@ -224,7 +232,8 @@ class MeterArray : public NamedP4Object {
 
   template<class RAIt>
   MeterErrorCode set_rates(const RAIt first, const RAIt last) {
-    // check validity of rates here?
+    // The constructor gives all the meters the same number of rates, so the
+    // first meter rejects invalid rates before any meter changes.
     MeterErrorCode rc;
     for (Meter &m : meters) {
       rc = m.set_rates(first, last);

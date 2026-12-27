@@ -16,10 +16,12 @@
 #include <bm/bm_sim/phv_source.h>
 
 #include <chrono>
+#include <limits>
 #include <vector>
 
 using namespace bm;
 
+using std::chrono::microseconds;
 using std::chrono::milliseconds;
 
 // Google Test fixture for meters tests
@@ -190,4 +192,86 @@ TEST_F(MetersTest, trTCMPreColorTokens) {
   ASSERT_EQ(GREEN, meter_2.execute(pkt, GREEN, t));
   // the YELLOW and GREEN packets used up the peak bucket
   ASSERT_EQ(RED, meter_2.execute(pkt, GREEN, t));
+}
+
+// Rates that set_rates() must reject, for a meter with 2 rates.
+class MetersInvalidRatesTest : public MetersTest {
+ protected:
+  struct TestCase {
+    const char *name;
+    std::vector<Meter::rate_config_t> rates;
+    Meter::MeterErrorCode expected_error;
+  };
+
+  static std::vector<TestCase> get_test_cases() {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    return {
+      {"wrong order", {{2, 2}, {1, 1}}, Meter::INVALID_INFO_RATE_VALUE},
+      {"negative", {{-1, 1}, {2, 2}}, Meter::INVALID_INFO_RATE_VALUE},
+      {"first is NaN", {{nan, 1}, {2, 2}}, Meter::INVALID_INFO_RATE_VALUE},
+      {"last is NaN", {{1, 1}, {nan, 2}}, Meter::INVALID_INFO_RATE_VALUE},
+      {"infinite", {{1, 1}, {inf, 2}}, Meter::INVALID_INFO_RATE_VALUE},
+      {"too few rates", {{1, 1}}, Meter::BAD_RATES_LIST},
+    };
+  }
+
+  static void check_rates(const Meter &meter,
+                          const std::vector<Meter::rate_config_t> &expected) {
+    const auto rates = meter.get_rates();
+    ASSERT_EQ(expected.size(), rates.size());
+    for (size_t i = 0; i < expected.size(); i++) {
+      EXPECT_EQ(expected[i].info_rate, rates[i].info_rate);
+      EXPECT_EQ(expected[i].burst_size, rates[i].burst_size);
+    }
+  }
+};
+
+TEST_F(MetersInvalidRatesTest, Meter) {
+  const color_t GREEN = 0;
+  const color_t YELLOW = 1;
+  const color_t RED = 2;
+
+  // the "wrong order" test case has these rates in reverse
+  const std::vector<Meter::rate_config_t> rates = {{1, 1}, {2, 2}};
+  Packet pkt = get_pkt(128);
+  const auto time_origin = Meter::clock::time_point{};
+  // all the packets arrive at the same time: no refill between them
+  const auto t = time_origin + microseconds(2);
+
+  for (const auto &test_case : get_test_cases()) {
+    SCOPED_TRACE(test_case.name);
+    Meter meter(MeterType::PACKETS, 2);
+    ASSERT_EQ(Meter::SUCCESS, meter.set_rates(rates));
+    meter.reset_time_origin(time_origin);
+    EXPECT_EQ(GREEN, meter.execute(pkt, GREEN, t));
+
+    EXPECT_EQ(test_case.expected_error, meter.set_rates(test_case.rates));
+    check_rates(meter, rates);
+    // do not execute a meter with invalid rates
+    if (HasFailure()) return;
+    // the buckets keep their tokens and colors too
+    EXPECT_EQ(YELLOW, meter.execute(pkt, GREEN, t));
+    EXPECT_EQ(RED, meter.execute(pkt, GREEN, t));
+  }
+}
+
+TEST_F(MetersInvalidRatesTest, MeterArray) {
+  const std::vector<Meter::rate_config_t> rates = {{1, 3}, {2, 4}};
+
+  for (const auto &test_case : get_test_cases()) {
+    SCOPED_TRACE(test_case.name);
+    MeterArray meter_array("meter_array", 0, MeterType::PACKETS, 2, 3);
+    ASSERT_EQ(Meter::SUCCESS, meter_array.set_rates(rates));
+
+    EXPECT_EQ(test_case.expected_error, meter_array.set_rates(test_case.rates));
+    for (const auto &meter : meter_array) check_rates(meter, rates);
+  }
+}
+
+// A rate can be 0, and the rates can be equal.
+TEST_F(MetersTest, SetRatesLimits) {
+  Meter meter(MeterType::PACKETS, 2);
+  EXPECT_EQ(Meter::SUCCESS, meter.set_rates({{0, 1}, {0, 1}}));
+  EXPECT_EQ(Meter::SUCCESS, meter.set_rates({{1, 1}, {1, 1}}));
 }

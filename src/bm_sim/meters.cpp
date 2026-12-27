@@ -25,7 +25,7 @@ using MeterErrorCode = Meter::MeterErrorCode;
 using ticks = std::chrono::microseconds;  // better with nanoseconds ?
 using std::chrono::duration_cast;
 
-MeterErrorCode
+void
 Meter::set_rate(size_t idx, const rate_config_t &config) {
   MeterRate &rate = rates[idx];
   rate.valid = true;
@@ -34,11 +34,6 @@ Meter::set_rate(size_t idx, const rate_config_t &config) {
   rate.tokens = config.burst_size;
   rate.tokens_last = 0u;
   rate.color = (idx + 1);
-  if (idx > 0) {
-    MeterRate &prev_rate = rates[idx - 1];
-    if (prev_rate.info_rate > rate.info_rate) return INVALID_INFO_RATE_VALUE;
-  }
-  return SUCCESS;
 }
 
 MeterErrorCode
