@@ -262,6 +262,12 @@ SwitchWContexts::init_from_options_parser(
     status = init_objects(parser.config_file_path, parser.device_id, transport);
   if (status != 0) return status;
 
+  if (parser.validate_config_only) {
+    status = validate_config(parser);
+    if (status != 0) return status;
+    std::exit(0);
+  }
+
   if (my_dev_mgr != nullptr)
     set_dev_mgr(std::move(my_dev_mgr));
   else if (parser.use_files)
@@ -437,6 +443,24 @@ SwitchWContexts::deserialize_from_file(const std::string &state_dump_path) {
     return 1;
   }
   return deserialize(&fs);
+}
+
+int
+SwitchWContexts::validate_config(const OptionsParser &parser) {
+  // load the dump too, so a config/state mismatch shows up before a restart
+  if (parser.state_file_path != "") {
+    int status = deserialize_from_file(parser.state_file_path);
+    if (status != 0) return status;
+  }
+  std::string md5sum = get_config_md5();
+  std::cout << "configuration is valid";
+  if (!parser.no_p4) {
+    std::cout << " (config md5: "
+              << ByteContainer(md5sum.data(), md5sum.size()).to_hex()
+              << ")";
+  }
+  std::cout << std::endl;
+  return 0;
 }
 
 int
