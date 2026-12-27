@@ -1,0 +1,10 @@
+counter_write my_counter 1 5 500
+counter_read MyIngress.my_counter 1
+pvs_add my_value_set 0x0800
+pvs_get MyParser.my_value_set
+pvs_get my_value_set
+pvs_remove my_value_set 0x0800
+pvs_get MyParser.my_value_set
+pvs_add my_value_set 0x0806
+pvs_clear my_value_set
+pvs_get MyParser.my_value_set
