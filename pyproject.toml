@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 The P4 Language Consortium
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Only for development tools, this is not an installable Python package.
+[project]
+name = "behavioral-model"
+version = "0"
+requires-python = ">=3.10"
+
+[dependency-groups]
+dev = ["ruff==0.17.8"]
+
+[tool.ruff.lint]
+# Only rules that find likely bugs, the same list as in p4lang/ptf.
+select = [
+    "B904",
+    "E722",
+    "E9",
+    "F402",
+    "F5",
+    "F6",
+    "F7",
+    "F81",
+    "F82",
+    "PLE",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# These two files still re-raise errors without `from`.
+"tools/p4dbg.py" = ["B904"]
+"tools/runtime_CLI.py" = ["B904"]
