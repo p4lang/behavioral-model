@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Counts the packet in counter c and executes meter m (4 packet meters
-// each) at the index in the low byte of the Ethernet destination address,
-// and writes the color into the low byte of the Ethernet source address
+// each) at a 72-bit index: its high byte is the high byte of the Ethernet
+// source address, and its low byte is the low byte of the Ethernet destination
+// address. Writes the color into the low byte of the Ethernet source address
 // (PNA_MeterColor_t: RED 0, GREEN 1, YELLOW 2). Every packet is sent to
 // port 1.
 
@@ -37,12 +38,14 @@ control MainControlImpl(inout headers_t hdr,
                         inout metadata_t meta,
                         in pna_main_input_metadata_t istd,
                         inout pna_main_output_metadata_t ostd) {
-    Counter<bit<32>, bit<8>>(4, PNA_CounterType_t.PACKETS) c;
-    Meter<bit<8>>(4, PNA_MeterType_t.PACKETS) m;
+    Counter<bit<32>, bit<72>>(4, PNA_CounterType_t.PACKETS_AND_BYTES) c;
+    Meter<bit<72>>(4, PNA_MeterType_t.PACKETS) m;
 
     apply {
-        c.count(hdr.ethernet.dst_addr[7:0]);
-        PNA_MeterColor_t color = m.execute(hdr.ethernet.dst_addr[7:0]);
+        bit<72> index = hdr.ethernet.src_addr[47:40] ++ (bit<56>) 0 ++
+                        hdr.ethernet.dst_addr[7:0];
+        c.count(index);
+        PNA_MeterColor_t color = m.execute(index);
         if (color == PNA_MeterColor_t.RED) {
             hdr.ethernet.src_addr[7:0] = 0;
         } else if (color == PNA_MeterColor_t.GREEN) {

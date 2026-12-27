@@ -205,10 +205,11 @@ TEST_F(PNA_ProgramTest, Random) {
   EXPECT_LT(1u, wide_values.size());
 }
 
-// pna-counter-meter.p4: counts and meters each packet at the index in the low
-// byte of the destination address, and writes the meter color into the low
-// byte of the source address (RED 0, GREEN 1, YELLOW 2). The Counter and the
-// Meter are extern instances; the runtime interface must reach them.
+// pna-counter-meter.p4: counts and meters each packet at a 72-bit index (high
+// byte of the source address, 56 zero bits, low byte of the destination
+// address), and writes the meter color into the low byte of the source address
+// (RED 0, GREEN 1, YELLOW 2). The Counter and the Meter are extern instances;
+// the runtime interface must reach them.
 TEST_F(PNA_ProgramTest, CounterAndMeterRuntime) {
   using bm::Counter;
   using bm::Meter;
@@ -229,13 +230,21 @@ TEST_F(PNA_ProgramTest, CounterAndMeterRuntime) {
   EXPECT_EQ(1u, read_rates[0].burst_size);
   EXPECT_EQ(1u, read_rates[1].burst_size);
 
+  // The low 64 bits of 2^64 + 1 are a valid index, but the whole index is out
+  // of bounds: the packet is neither counted nor metered. Its color is not
+  // specified.
+  bm::port_t port;
+  std::string data;
+  std::string wide_index = ethernet(1);
+  wide_index[6] = 1;
+  ASSERT_NO_FATAL_FAILURE(send(0, wide_index));
+  ASSERT_TRUE(out.pop(&port, &data));
+
   // 3 packets at index 1: GREEN, then RED; 1 at index 2 (no rates): GREEN
   const char indexes[] = {1, 1, 1, 2};
   const char colors[] = {1, 0, 0, 1};
   for (size_t i = 0; i < sizeof(indexes); i++) {
     ASSERT_NO_FATAL_FAILURE(send(0, ethernet(indexes[i])));
-    bm::port_t port;
-    std::string data;
     ASSERT_TRUE(out.pop(&port, &data));
     ASSERT_EQ(14u, data.size());
     EXPECT_EQ(colors[i], data[11]) << "packet " << i;

@@ -214,6 +214,15 @@ class Data {
     return get_value().convert_to<std::string>();
   }
 
+  //! Returns true if Data is a valid index for an array of \p size elements:
+  //! not negative and less than \p size. This compares the whole value, while
+  //! get<size_t>() does not preserve a value that is too large for `size_t`.
+  bool is_valid_index(size_t size) const {
+    assert(arith);
+    const auto &v = get_value();
+    return v.sign() >= 0 && v < size;
+  }
+
   bool get_arith() const { return arith; }
 
   virtual bool is_valid() const { return true; }

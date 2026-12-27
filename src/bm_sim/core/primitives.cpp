@@ -202,12 +202,6 @@ log_msg::operator ()(const std::string &format,
 
 namespace {
 
-// Checks the whole index before get<size_t>(), which keeps only the low bits of
-// a wider index.
-bool index_in_range(const Data &index, size_t size) {
-  return index.sign() >= 0 && index < Data(size);
-}
-
 bool fits_uint64(const Data &v) {
   static const Data max(std::numeric_limits<uint64_t>::max());
   return v.sign() >= 0 && v <= max;
@@ -243,7 +237,7 @@ Data random_up_to(const Data &max) {
 void
 register_read::operator ()(Field &dst, const RegisterArray &src,
                            const Data &idx) {
-  if (!index_in_range(idx, src.size())) {
+  if (!idx.is_valid_index(src.size())) {
     BMLOG_ERROR_PKT(get_packet(),
                     "Attempted to read register '{}' with size {}"
                     " at out-of-bounds index {}."
@@ -261,7 +255,7 @@ register_read::operator ()(Field &dst, const RegisterArray &src,
 void
 register_write::operator ()(RegisterArray &dst, const Data &idx,
                             const Data &src) {
-  if (!index_in_range(idx, dst.size())) {
+  if (!idx.is_valid_index(dst.size())) {
     BMLOG_ERROR_PKT(get_packet(),
                     "Attempted to write register '{}' with size {}"
                     " at out-of-bounds index {}."

@@ -12,6 +12,7 @@
 
 #include <bm/bm_sim/data.h>
 
+#include <limits>
 #include <string>
 
 using bm::Data;
@@ -187,6 +188,22 @@ TEST(Data, TestEq) {
   int v = 99;
   Data d(v);
   ASSERT_TRUE(d.test_eq(v));
+}
+
+TEST(Data, IsValidIndex) {
+  EXPECT_TRUE(Data(0).is_valid_index(4));
+  EXPECT_TRUE(Data(3).is_valid_index(4));
+  EXPECT_FALSE(Data(4).is_valid_index(4));
+  EXPECT_FALSE(Data(0).is_valid_index(0));
+  EXPECT_FALSE(Data(-1).is_valid_index(4));
+  // the low 32 or 64 bits of these values are valid indexes
+  EXPECT_FALSE(Data("0x100000000").is_valid_index(4));
+  EXPECT_FALSE(Data("0x10000000000000001").is_valid_index(4));
+  EXPECT_FALSE(Data("-0x10000000000000000").is_valid_index(4));
+
+  const size_t max = std::numeric_limits<size_t>::max();
+  EXPECT_TRUE(Data(max - 1).is_valid_index(max));
+  EXPECT_FALSE(Data(max).is_valid_index(max));
 }
 
 TEST(Data, GetString) {

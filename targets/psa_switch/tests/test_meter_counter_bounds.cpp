@@ -9,6 +9,10 @@
 #include <bm/bm_sim/phv.h>
 #include <bm/bm_sim/phv_source.h>
 
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "externs/psa_counter.h"
 #include "externs/psa_meter.h"
 
@@ -28,6 +32,12 @@ class PSA_MeterCounterBoundsTest : public ::testing::Test {
     packet = std::unique_ptr<Packet>(new Packet(Packet::make_new(
         64, PacketBuffer(128), phv_source.get())));
   }
+
+  // Out-of-bounds indexes for a size of 4; the low 32 or 64 bits of the last
+  // two are in bounds.
+  const std::vector<Data> out_of_bounds_indexes{
+      Data(4), Data(10), Data(-1), Data("0x100000000"),
+      Data("0x10000000000000001")};
 };
 
 }  // namespace
@@ -44,11 +54,12 @@ TEST_F(PSA_MeterCounterBoundsTest, MeterOutOfBoundsIndex) {
 
   ASSERT_EQ(4u, meter.size());
 
-  Data index(10);  // Out-of-bounds index (valid: 0..3)
-  Data value(0xff);
-  EXPECT_NO_THROW(meter.execute(index, value));
-  // Verify output value remains unmodified
-  EXPECT_EQ(Data(0xff), value);
+  for (const Data &index : out_of_bounds_indexes) {
+    Data value(0xff);
+    EXPECT_NO_THROW(meter.execute(index, value));
+    // Verify output value remains unmodified
+    EXPECT_EQ(Data(0xff), value) << "index " << index;
+  }
 }
 
 TEST_F(PSA_MeterCounterBoundsTest, CounterOutOfBoundsIndex) {
@@ -61,11 +72,14 @@ TEST_F(PSA_MeterCounterBoundsTest, CounterOutOfBoundsIndex) {
 
   ASSERT_EQ(4u, counter.size());
 
-  Data index(10);  // Out-of-bounds index (valid: 0..3)
-  EXPECT_NO_THROW(counter.count(index));
-  // Verify counter state remains unmutated
-  Counter::counter_value_t bytes = 0, packets = 0;
-  counter.get_counter(0).query_counter(&bytes, &packets);
-  EXPECT_EQ(0u, bytes);
-  EXPECT_EQ(0u, packets);
+  for (const Data &index : out_of_bounds_indexes) {
+    EXPECT_NO_THROW(counter.count(index));
+    // Verify counter state remains unmutated
+    for (size_t i = 0; i < counter.size(); i++) {
+      Counter::counter_value_t bytes = 1, packets = 1;
+      counter.get_counter(i).query_counter(&bytes, &packets);
+      EXPECT_EQ(0u, bytes) << "index " << index << ", counter " << i;
+      EXPECT_EQ(0u, packets) << "index " << index << ", counter " << i;
+    }
+  }
 }

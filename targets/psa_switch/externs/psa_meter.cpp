@@ -49,12 +49,6 @@ Meter::color_t psa_to_bmv2_color(Meter::color_t color) {
   return 0;
 }
 
-// Checks the whole index before get<size_t>(), which keeps only the low bits
-// of a wider index.
-bool index_in_range(const Data &index, size_t size) {
-  return index.sign() >= 0 && index < Data(size);
-}
-
 }  // namespace
 
 void PSA_Meter::init() {
@@ -70,7 +64,7 @@ void PSA_Meter::init() {
 }
 
 void PSA_Meter::execute(const Data &index, Data &value) {
-  if (!index_in_range(index, size())) {
+  if (!index.is_valid_index(size())) {
     log_out_of_bounds(index);
     return;
   }
@@ -82,7 +76,7 @@ void PSA_Meter::execute(const Data &index, Data &value) {
 
 void PSA_Meter::execute_color_aware(const Data &index, const Data &color,
                                     Data &value) {
-  if (!index_in_range(index, size())) {
+  if (!index.is_valid_index(size())) {
     log_out_of_bounds(index);
     return;
   }
