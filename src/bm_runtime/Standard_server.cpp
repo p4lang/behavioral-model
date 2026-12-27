@@ -1243,6 +1243,12 @@ public:
     _return.append(stream.str());
   }
 
+  int32_t bm_deserialize_state(const std::string& state) {
+    Logger::get()->trace("bm_deserialize_state");
+    std::istringstream stream(state);
+    return switch_->deserialize_state(&stream);
+  }
+
 private:
   SwitchWContexts *switch_;
 };

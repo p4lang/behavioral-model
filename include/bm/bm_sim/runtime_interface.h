@@ -408,6 +408,10 @@ class RuntimeInterface {
 
   virtual ErrorCode
   serialize(std::ostream *out) = 0;
+
+  // replaces the serialized state (tables, action profiles, meters) from `in`
+  virtual int
+  deserialize_state(std::istream *in) = 0;
 };
 
 }  // namespace bm
