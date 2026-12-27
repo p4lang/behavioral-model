@@ -47,7 +47,6 @@ jobs:
               ['runtime_cli', 'runtime-cli'],
               ['performance', 'performance'],
               ['dependencies', 'dependencies'],
-              ['python', 'python'],
               ['question', 'question'],
               ['p4-spec', 'p4-spec'],
               ['docs', 'documentation'],
