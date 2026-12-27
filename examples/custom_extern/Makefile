@@ -18,7 +18,7 @@ build: $(P4_JSON) $(EXTERN_LIB)
 %.json: %.p4
 	$(P4C) $(P4C_ARGS) -o $@ $<
 
-$(EXTERN_LIB):
+$(EXTERN_LIB): $(EXTERN_DIR)/definition.cpp
 	cd $(EXTERN_DIR) && $(MAKE)
 
 start: build

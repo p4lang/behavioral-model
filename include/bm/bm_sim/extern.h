@@ -151,8 +151,20 @@ class ExternType {
 
   virtual void init() { }
 
-  //! Called by reset_state() of the switch, with the lock of the instance
-  //! held. An extern instance with state of its own resets it here.
+  //! Restores the state that the instance had just after init(). Called by
+  //! RuntimeInterface::reset_state(). The default implementation does nothing.
+  //!
+  //! Override it if the methods of the extern or the control plane can change
+  //! the state of the instance. Restore the initial values given by the P4
+  //! program (e.g. constructor arguments, which are attributes of the instance)
+  //! and by the architecture; they are not always 0. No override is needed for
+  //! an extern without state, or with all its state in other P4 objects, such
+  //! as register arrays, which are reset separately.
+  //!
+  //! The lock of the instance is held during the call, as it is for the methods
+  //! registered with BM_REGISTER_EXTERN_METHOD, so none of them runs at the
+  //! same time. Do not call _unique_lock() in the override: the lock is not
+  //! recursive. Do not call get_packet() either: there is no current packet.
   virtual void reset_state() { }
 
  protected:

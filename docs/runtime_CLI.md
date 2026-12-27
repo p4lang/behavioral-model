@@ -494,8 +494,39 @@ RuntimeCmd: register_reset myreg1
 ```
 
 
+### reset_state
+
 ```
-TODO: reset_state
+RuntimeCmd: help reset_state
+Reset all state in the switch (table entries, registers, ...), but P4 config is preserved: reset_state
+```
+
+This command keeps the P4 program loaded. Its goal is to restore the forwarding
+state to what it was just after the program was loaded, including the initial
+values defined by the P4 program and by the architecture:
+
+- Tables and action profiles lose the entries, members and groups added by the
+  control plane. The default action of a table is again the one in the P4
+  program.
+- Counters and registers are 0. Meters have no rates, so they return GREEN.
+- Extern instances restore their initial state if their type implements
+  `reset_state()`. For example, the `CustomCounter` in
+  [examples/custom_extern](../examples/custom_extern/README.md) returns to the
+  initial count given in the P4 program.
+- `simple_switch` and `psa_switch` remove the multicast groups and nodes.
+
+The switch can process packets during the reset. The objects are reset one after
+the other, so a packet can see some of them before their reset and others after.
+
+Known limitations:
+
+- Table entries defined in the P4 program are removed too.
+- Parser value sets, clone sessions, the parameters of custom CRC and Toeplitz
+  hash calculations, and the depths and rates of the egress queues keep their
+  current values.
+
+
+```
 TODO: serialize_state
 TODO: set_crc16_parameters
 TODO: set_crc32_parameters

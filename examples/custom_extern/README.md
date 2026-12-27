@@ -57,8 +57,21 @@ Packet received:
   src       = 42:01:c0:a8:3f:48
   type      = 0x9000
 ###[ Raw ]### 
-     load      = '\\xbd\x11\x01\x00'
+     load      = '\xbd\x11\x01\x06'
 ```
+
+## Resetting the State
+
+The last byte of the packet is the count of `packet_counter`, a `CustomCounter` with an initial count of 5. The P4 program never resets it, so it increases with every packet: after a second `make test`, the last byte is `\x07`.
+
+The `reset_state` command of the control plane restores the state that `simple_switch` had just after it loaded the P4 program:
+```console
+$ echo reset_state | simple_switch_CLI
+```
+
+After the next `make test`, the last byte is `\x06` again: the count was reset to 5, not to 0. `CustomCounter` does this by overriding `reset_state()` in [`extern_lib/definition.cpp`](extern_lib/definition.cpp). An extern that does not override it keeps its own state.
+
+## Cleaning Up
 
 When you are done with testing, tun the following after killing the `simple_switch` process:
 ```console
