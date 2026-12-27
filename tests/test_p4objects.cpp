@@ -317,6 +317,40 @@ TEST(P4Objects, ParseVset) {
   ASSERT_NE(nullptr, parse_vset_2);
   ASSERT_EQ("pv1", parse_vset_1->get_name());
   ASSERT_EQ(16, parse_vset_1->get_compressed_bitwidth());
+
+  // max_size is 1 for pv1 and missing for pv2
+  ByteContainer v1("0x0001"), v2("0x0002");
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, parse_vset_1->add(v1));
+  ASSERT_EQ(ParseVSet::ErrorCode::PARSE_VSET_FULL, parse_vset_1->add(v2));
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, parse_vset_2->add(v1));
+  ASSERT_EQ(ParseVSet::ErrorCode::SUCCESS, parse_vset_2->add(v2));
+}
+
+TEST(P4Objects, ParseVsetZeroMaxSize) {
+  std::istringstream is(
+      "{\"parse_vsets\":[{\"name\":\"pv\",\"id\":0,"
+      "\"compressed_bitwidth\":16,\"max_size\":0}]}");
+  P4Objects objects;
+  LookupStructureFactory factory;
+  ASSERT_EQ(0, objects.init_objects(&is, &factory));
+  auto parse_vset = objects.get_parse_vset("pv");
+  ASSERT_EQ(ParseVSet::ErrorCode::PARSE_VSET_FULL,
+            parse_vset->add(ByteContainer("0x0001")));
+}
+
+TEST(P4Objects, ParseVsetInvalidMaxSize) {
+  const std::string expected_error_msg(
+      "Invalid 'max_size' for parser value set 'pv'\n");
+  for (const std::string max_size : {"-1", "2.5", "null"}) {
+    std::istringstream is(
+        "{\"parse_vsets\":[{\"name\":\"pv\",\"id\":0,"
+        "\"compressed_bitwidth\":16,\"max_size\":" + max_size + "}]}");
+    std::stringstream os;
+    P4Objects objects(os);
+    LookupStructureFactory factory;
+    EXPECT_NE(0, objects.init_objects(&is, &factory)) << max_size;
+    EXPECT_EQ(expected_error_msg, os.str()) << max_size;
+  }
 }
 
 extern bool WITH_VALGRIND;  // defined in main.cpp
