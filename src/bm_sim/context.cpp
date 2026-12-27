@@ -797,13 +797,22 @@ Context::init_objects(std::istream *is,
                       const std::set<header_field_pair> &required_fields,
                       const ForceArith &arith_objects) {
   // initally p4objects_rt == p4objects, so this works
-  int status = p4objects_rt->init_objects(is, lookup_factory, device_id, cxt_id,
-                                          notifications_transport,
-                                          required_fields, arith_objects);
+  return init_p4objects(p4objects_rt.get(), is, lookup_factory,
+                        required_fields, arith_objects);
+}
+
+int
+Context::init_p4objects(P4Objects *objects, std::istream *is,
+                        LookupStructureFactory *lookup_factory,
+                        const std::set<header_field_pair> &required_fields,
+                        const ForceArith &arith_objects) const {
+  int status = objects->init_objects(is, lookup_factory, device_id, cxt_id,
+                                     notifications_transport,
+                                     required_fields, arith_objects);
   if (status) return status;
   if (force_arith)
-    get_phv_factory().enable_all_arith();
-  p4objects_rt->set_direct_meter_color_map(direct_meter_color_map);
+    objects->get_phv_factory().enable_all_arith();
+  objects->set_direct_meter_color_map(direct_meter_color_map);
   return 0;
 }
 
@@ -816,8 +825,11 @@ Context::load_new_config(
   std::unique_lock<std::shared_mutex> lock(request_mutex);
   // check that there is no ongoing config swap
   if (p4objects != p4objects_rt) return ErrorCode::ONGOING_SWAP;
-  p4objects_rt = std::make_shared<P4Objects>(std::cout, true);
-  init_objects(is, lookup_factory, required_fields, arith_objects);
+  auto new_objects = std::make_shared<P4Objects>(std::cout, true);
+  int status = init_p4objects(new_objects.get(), is, lookup_factory,
+                              required_fields, arith_objects);
+  if (status) return ErrorCode::INVALID_CONFIG;
+  p4objects_rt = std::move(new_objects);
   send_swap_status_notification(SwapStatus::NEW_CONFIG_LOADED);
   return ErrorCode::SUCCESS;
 }

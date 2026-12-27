@@ -289,6 +289,8 @@ LearnEngine::LearnList::init() {
 }
 
 LearnEngine::LearnList::~LearnList() {
+  // init() was not called, e.g. because of an error in the config
+  if (!transmit_thread.joinable()) return;
   {
     LockType lock(mutex);
     stop_transmit_thread = true;
