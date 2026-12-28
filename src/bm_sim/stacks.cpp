@@ -11,6 +11,7 @@
 #include <bm/bm_sim/stacks.h>
 #include <bm/bm_sim/headers.h>
 #include <bm/bm_sim/header_unions.h>
+#include <bm/bm_sim/parser_error.h>
 
 #include <algorithm>  // std::min
 #include <string>
@@ -224,14 +225,16 @@ Stack<T, ShiftImpl>::reset() {
 template <typename T, typename ShiftImpl>
 T &
 Stack<T, ShiftImpl>::get_last() {
-  assert(next > 0 && "stack empty");
+  if (next == 0)
+    throw parser_exception_core(ErrorCodeMap::Core::StackOutOfBounds);
   return elements[next - 1];
 }
 
 template <typename T, typename ShiftImpl>
 const T &
 Stack<T, ShiftImpl>::get_last() const {
-  assert(next > 0 && "stack empty");
+  if (next == 0)
+    throw parser_exception_core(ErrorCodeMap::Core::StackOutOfBounds);
   return elements[next - 1];
 }
 

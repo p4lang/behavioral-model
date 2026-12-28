@@ -53,6 +53,7 @@ enum class ExprOpcode {
   LAST_STACK_INDEX, SIZE_STACK,
   ACCESS_FIELD,
   ACCESS_UNION_HEADER,
+  LAST_HEADER_STACK,
 };
 
 enum class ExprType {
