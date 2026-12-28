@@ -5,6 +5,7 @@
 # Set Python scripts
 set(PYTHON_SCRIPTS "")
 set(BIN_SCRIPTS "")
+set(pythondir "${CMAKE_INSTALL_PYTHON_SET_DIR}")
 
 # Add Thrift-related scripts
 if(WITH_THRIFT)
@@ -14,7 +15,6 @@ if(WITH_THRIFT)
   )
 
   # Configure bm_CLI script
-  set(pythondir "${CMAKE_INSTALL_PYTHON_SET_DIR}")
   configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/bm_CLI.in
     ${CMAKE_CURRENT_BINARY_DIR}/bm_CLI

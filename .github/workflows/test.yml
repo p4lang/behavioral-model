@@ -119,9 +119,15 @@ jobs:
         CXX: ccache g++
       run: |
         ./autogen.sh
-        ./configure --enable-debugger --enable-Werror
+        ./configure --enable-debugger --enable-Werror --prefix="$RUNNER_TEMP/bmv2"
         make -j$(nproc)
         make check -j$(nproc)
+    - name: Install to a custom prefix
+      run: |
+        make install
+        version=$(python3 -c 'import sys; print("{}.{}".format(*sys.version_info))')
+        python3 ci/check-python-install.py "$RUNNER_TEMP/bmv2/bin" \
+          "$RUNNER_TEMP/bmv2/lib/python$version/site-packages"
     - name: Show ccache stats
       if: ${{ always() }}
       run: ccache -s
@@ -163,7 +169,32 @@ jobs:
       run: cd build && ctest -j$(nproc) --output-on-failure
     - name: Install
       if: ${{ matrix.run_install }}
-      run: cd build && sudo cmake --build . --target install
+      run: |
+        cd build
+        sudo cmake --build . --target install
+        sudo chown -R "$USER" .
+        python3 ../ci/check-python-install.py --importable /usr/local/bin \
+          "$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+    # The next two steps must not use the copy in /usr/local.
+    - name: Install to a custom prefix
+      if: ${{ matrix.run_install }}
+      run: |
+        cd build
+        cmake -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/bmv2" ..
+        cmake --build . --target install -j$(nproc)
+        version=$(python3 -c 'import sys; print("{}.{}".format(*sys.version_info))')
+        python3 ../ci/check-python-install.py "$RUNNER_TEMP/bmv2/bin" \
+          "$RUNNER_TEMP/bmv2/lib/python$version/site-packages"
+    - name: Install with an active virtual environment
+      if: ${{ matrix.run_install }}
+      run: |
+        python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+        . "$RUNNER_TEMP/venv/bin/activate"
+        cd build
+        cmake --fresh ${{ matrix.options }} -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/bmv2-venv" ..
+        cmake --build . --target install -j$(nproc)
+        python3 ../ci/check-python-install.py --importable "$RUNNER_TEMP/bmv2-venv/bin" \
+          "$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
     - name: Show ccache stats
       if: ${{ always() }}
       run: ccache -s

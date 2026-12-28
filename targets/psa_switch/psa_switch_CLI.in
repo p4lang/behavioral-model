@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/bin/sh
 
 # SPDX-FileCopyrightText: 2013 Barefoot Networks, Inc.
 # Copyright 2013-present Barefoot Networks, Inc.
@@ -11,11 +11,8 @@
 #
 
 # This is just a wrapper script around pswitch_CLI.py
-# It makes sure that the script works correctly no matter where Python
-# dependencies are installed
+# It starts the installed script with the Python interpreter of the build. Python
+# looks for modules in the directory of the script first, so the script finds the
+# modules that were installed with it.
 
-import sys
-sys.path.append("@pythondir@")
-
-import pswitch_CLI
-pswitch_CLI.main()
+exec "@PYTHON@" "@pythondir@/pswitch_CLI.py" "$@"
