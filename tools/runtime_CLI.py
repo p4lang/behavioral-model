@@ -2075,7 +2075,7 @@ class RuntimeAPI(cmd.Cmd):
                 0, table_name, index, BmCounterValue(bytes=byts, packets=pkts))
         else:
             self.client.bm_counter_write(
-                0, counter_name, index, BmCounterValue(bytes=byts, packets=pkts))
+                0, counter.name, index, BmCounterValue(bytes=byts, packets=pkts))
         print("%s[%d] has been updated" % (counter_name, index))
 
     def complete_counter_write(self, text, line, start_index, end_index):
@@ -2436,7 +2436,7 @@ class RuntimeAPI(cmd.Cmd):
         pvs = self.get_res("parser value set", pvs_name, ResType.parse_vset)
 
         v = parse_pvs_value(args[1], pvs.bitwidth)
-        self.client.bm_parse_vset_add(0, pvs_name, v)
+        self.client.bm_parse_vset_add(0, pvs.name, v)
 
     def complete_pvs_add(self, text, line, start_index, end_index):
         return self._complete_pvs(text)
@@ -2453,7 +2453,7 @@ class RuntimeAPI(cmd.Cmd):
         pvs = self.get_res("parser value set", pvs_name, ResType.parse_vset)
 
         v = parse_pvs_value(args[1], pvs.bitwidth)
-        self.client.bm_parse_vset_remove(0, pvs_name, v)
+        self.client.bm_parse_vset_remove(0, pvs.name, v)
 
     def complete_pvs_remove(self, text, line, start_index, end_index):
         return self._complete_pvs(text)
@@ -2469,7 +2469,7 @@ class RuntimeAPI(cmd.Cmd):
         pvs_name = args[0]
         pvs = self.get_res("parser value set", pvs_name, ResType.parse_vset)
 
-        values = self.client.bm_parse_vset_get(0, pvs_name)
+        values = self.client.bm_parse_vset_get(0, pvs.name)
         for v in values:
             print(hexstr(v))
 
@@ -2486,7 +2486,7 @@ class RuntimeAPI(cmd.Cmd):
         pvs_name = args[0]
         pvs = self.get_res("parser value set", pvs_name, ResType.parse_vset)
 
-        self.client.bm_parse_vset_clear(0, pvs_name)
+        self.client.bm_parse_vset_clear(0, pvs.name)
 
     def complete_pvs_clear(self, text, line, start_index, end_index):
         return self._complete_pvs(text)

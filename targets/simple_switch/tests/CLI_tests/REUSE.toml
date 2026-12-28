@@ -2,6 +2,9 @@ version = 1
 
 [[annotations]]
 path = [
+    "testdata/name_suffix.in",
+    "testdata/name_suffix.json",
+    "testdata/name_suffix.out",
     "testdata/set_toeplitz_hash_key.in",
     "testdata/set_toeplitz_hash_key.out",
     "testdata/bad_values.in",

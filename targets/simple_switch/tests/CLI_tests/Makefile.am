@@ -10,6 +10,7 @@ table_dump.test \
 table_dump_extra.test \
 indirect_res.test \
 mc_dump.test \
+name_suffix.test \
 pvs.test \
 table_modify.test \
 set_toeplitz_hash_key.test \
@@ -37,6 +38,10 @@ testdata/indirect_res.json \
 mc_dump.test \
 testdata/mc_dump.in \
 testdata/mc_dump.out \
+name_suffix.test \
+testdata/name_suffix.in \
+testdata/name_suffix.out \
+testdata/name_suffix.json \
 pvs.test \
 testdata/pvs.in \
 testdata/pvs.out \
