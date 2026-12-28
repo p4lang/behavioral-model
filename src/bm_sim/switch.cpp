@@ -132,6 +132,12 @@ SwitchWContexts::force_arith_header(const std::string &header_name) {
   arith_objects.add_header(header_name);
 }
 
+void
+SwitchWContexts::set_direct_meter_color_map(
+    const std::vector<Meter::color_t> &color_map) {
+  for (auto &cxt : contexts) cxt.set_direct_meter_color_map(color_map);
+}
+
 bool
 SwitchWContexts::set_group_selector(
     cxt_id_t cxt_id,

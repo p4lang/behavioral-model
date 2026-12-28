@@ -460,6 +460,8 @@ class Context final {
 
   void set_force_arith(bool force_arith);
 
+  void set_direct_meter_color_map(const std::vector<Meter::color_t> &color_map);
+
   using header_field_pair = P4Objects::header_field_pair;
   using ForceArith = P4Objects::ForceArith;
   int init_objects(std::istream *is,
@@ -513,6 +515,8 @@ class Context final {
   std::atomic<bool> swap_ordered{false};
 
   bool force_arith{false};
+
+  std::vector<Meter::color_t> direct_meter_color_map{};
 };
 
 }  // namespace bm

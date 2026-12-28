@@ -705,7 +705,7 @@ def parse_pvs_value(input_str, bitwidth):
         raise UIn_BadParamError(
             "Input is too large, it should fit within {} bits".format(bitwidth))
     try:
-        v = int_to_bytes(input_, (bitwidth + 7) / 8)
+        v = int_to_bytes(input_, (bitwidth + 7) // 8)
     except UIn_BadParamError:
         # should not happen because of check above
         raise

@@ -786,6 +786,12 @@ Context::set_force_arith(bool v) {
   force_arith = v;
 }
 
+void
+Context::set_direct_meter_color_map(
+    const std::vector<Meter::color_t> &color_map) {
+  direct_meter_color_map = color_map;
+}
+
 int
 Context::init_objects(std::istream *is,
                       LookupStructureFactory *lookup_factory,
@@ -798,6 +804,7 @@ Context::init_objects(std::istream *is,
   if (status) return status;
   if (force_arith)
     get_phv_factory().enable_all_arith();
+  p4objects_rt->set_direct_meter_color_map(direct_meter_color_map);
   return 0;
 }
 

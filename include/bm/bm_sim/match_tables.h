@@ -157,6 +157,11 @@ class MatchTableAbstract : public NamedP4Object {
                          header_id_t target_header,
                          int target_offset);
 
+  // With a color map, the value written to the target field of the direct meter
+  // for color c is color_map[c]. A color without an element in the map is
+  // written as it is, so an empty map (the default) changes nothing.
+  void set_direct_meter_color_map(const std::vector<Meter::color_t> &color_map);
+
   MatchErrorCode query_counters(entry_handle_t handle,
                                 counter_value_t *bytes,
                                 counter_value_t *packets) const;
@@ -239,6 +244,7 @@ class MatchTableAbstract : public NamedP4Object {
 
   header_id_t meter_target_header{};
   int meter_target_offset{};
+  std::vector<Meter::color_t> meter_color_map{};
 
  private:
   virtual void reset_state_(bool reset_default_entry) = 0;
