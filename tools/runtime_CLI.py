@@ -13,6 +13,7 @@
 import argparse
 import cmd
 from collections import Counter
+from enum import Enum
 import os
 import sys
 import struct
@@ -33,28 +34,31 @@ except ImportError:
     pass
 
 
-def enum(type_name, *sequential, **named):
-    enums = dict(list(zip(sequential, list(range(len(sequential))))), **named)
-    reverse = dict((value, key) for key, value in enums.items())
-
-    @staticmethod
-    def to_str(x):
-        return reverse[x]
-    enums['to_str'] = to_str
-
-    @staticmethod
-    def from_str(x):
-        return enums[x]
-
-    enums['from_str'] = from_str
-    return type(type_name, (), enums)
+class PreType(Enum):
+    none = 0
+    SimplePre = 1
+    SimplePreLAG = 2
 
 
-PreType = enum('PreType', 'none', 'SimplePre', 'SimplePreLAG')
-MeterType = enum('MeterType', 'packets', 'bytes')
-TableType = enum('TableType', 'simple', 'indirect', 'indirect_ws')
-ResType = enum('ResType', 'table', 'action_prof', 'action', 'meter_array',
-               'counter_array', 'register_array', 'parse_vset')
+class MeterType(Enum):
+    packets = 0
+    bytes = 1
+
+
+class TableType(Enum):
+    simple = 0
+    indirect = 1
+    indirect_ws = 2
+
+
+class ResType(Enum):
+    table = 0
+    action_prof = 1
+    action = 2
+    meter_array = 3
+    counter_array = 4
+    register_array = 5
+    parse_vset = 6
 
 
 def bytes_to_string(byte_array):
@@ -76,7 +80,7 @@ def get_parser():
 
         def __call__(self, parser, namespace, values, option_string=None):
             assert(type(values) is str)
-            setattr(namespace, self.dest, PreType.from_str(values))
+            setattr(namespace, self.dest, PreType[values])
 
     parser = argparse.ArgumentParser(description='BM runtime CLI')
     # One port == one device !!!! This is not a multidevice CLI
@@ -211,7 +215,7 @@ class MeterArray:
 
     def meter_str(self):
         return "{0:30} [{1}, {2}]".format(self.name, self.size,
-                                          MeterType.to_str(self.type_))
+                                          self.type_.name)
 
 
 class CounterArray:
@@ -305,7 +309,7 @@ def load_json_str(json_str, architecture_spec=None):
         for j_table in j_pipeline["tables"]:
             table = Table(j_table["name"], j_table["id"])
             table.match_type = MatchType.from_str(j_table["match_type"])
-            table.type_ = TableType.from_str(j_table["type"])
+            table.type_ = TableType[j_table["type"]]
             table.support_timeout = j_table["support_timeout"]
             for action in j_table["actions"]:
                 table.actions[action] = ACTIONS[action]
@@ -347,7 +351,7 @@ def load_json_str(json_str, architecture_spec=None):
         else:
             meter_array.is_direct = False
             meter_array.size = j_meter["size"]
-        meter_array.type_ = MeterType.from_str(j_meter["type"])
+        meter_array.type_ = MeterType[j_meter["type"]]
         meter_array.rate_count = j_meter["rate_count"]
 
     for j_counter in get_json_key("counter_arrays"):

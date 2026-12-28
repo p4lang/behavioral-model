@@ -17,6 +17,7 @@ import json
 import argparse
 import cmd
 from collections import defaultdict
+from enum import IntEnum
 from functools import wraps
 
 
@@ -113,26 +114,7 @@ def get_name_from_field_id(fid):
 def get_all_fields():
     return field_map.get_all_fields()
 
-def enum(type_name, *sequential, **named):
-    enums = dict(list(zip(sequential, list(range(len(sequential))))), **named)
-    reverse = dict((value, key) for key, value in enums.items())
-
-    @staticmethod
-    def to_str(x):
-        return reverse[x]
-    enums['to_str'] = to_str
-
-    @staticmethod
-    def from_str(x):
-        return enums[x]
-
-    enums['from_str'] = from_str
-    return type(type_name, (), enums)
-
 class ObjectMap:
-    ObjType = enum('ObjType',
-                   'PARSER', 'PARSE STATE', 'CONTROL', 'TABLE')
-
     class _Map:
         def __init__(self):
             self.pname = None
@@ -226,21 +208,29 @@ def resolve_ctr(ctr):
 def lookup_ctr(type_name, obj_name):
     return obj_map.lookup_ctr(type_name, obj_name)
 
-MsgType = enum('MsgType',
-               'PACKET_IN', 'PACKET_OUT',
-               'FIELD_VALUE',
-               'CONTINUE',
-               'NEXT',
-               'GET_VALUE',
-               'GET_BACKTRACE', 'BACKTRACE',
-               'BREAK_PACKET_IN', 'REMOVE_PACKET_IN',
-               'STOP_PACKET_IN', 'RESUME_PACKET_IN',
-               'FILTER_NOTIFICATIONS',
-               'SET_WATCHPOINT', 'UNSET_WATCHPOINT',
-               'STATUS',
-               'RESET',
-               'KEEP_ALIVE',
-               'ATTACH', 'DETACH',)
+# These values are sent on the wire and must match the MsgType enum in
+# src/bm_sim/debugger.cpp.
+class MsgType(IntEnum):
+    PACKET_IN = 0
+    PACKET_OUT = 1
+    FIELD_VALUE = 2
+    CONTINUE = 3
+    NEXT = 4
+    GET_VALUE = 5
+    GET_BACKTRACE = 6
+    BACKTRACE = 7
+    BREAK_PACKET_IN = 8
+    REMOVE_PACKET_IN = 9
+    STOP_PACKET_IN = 10
+    RESUME_PACKET_IN = 11
+    FILTER_NOTIFICATIONS = 12
+    SET_WATCHPOINT = 13
+    UNSET_WATCHPOINT = 14
+    STATUS = 15
+    RESET = 16
+    KEEP_ALIVE = 17
+    ATTACH = 18
+    DETACH = 19
 
 
 class Msg(object):
