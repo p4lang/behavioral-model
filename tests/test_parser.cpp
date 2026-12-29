@@ -670,8 +670,9 @@ class SwitchCaseTest : public ::testing::Test {
       : phv_source(PHVSourceIface::make_phv_source()) { }
 
   Packet get_pkt() {
-    // dummy packet, won't be parsed
-    return Packet::make_new(64, PacketBuffer(128), phv_source.get());
+    // Dummy packet with enough data for switch-key lookahead tests.
+    const char data[2] = {0, 0};
+    return Packet::make_new(2, PacketBuffer(2, data, 2), phv_source.get());
   }
 
   unsigned int bc_as_uint(const ByteContainer &bc) {
@@ -1632,6 +1633,44 @@ TEST_F(ParserPacketTooShortTest, LookAhead) {
   auto packet = get_pkt(packet_nbytes);
   parse_state.add_set_from_lookahead(testHeader, 0, 0, header_nbits);
   parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
+}
+
+TEST_F(ParserPacketTooShortTest, LookAheadMidByte) {
+  auto packet = get_pkt(1);
+  parse_state.add_set_from_lookahead(testHeader, 0, 4, 8);
+  parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
+}
+
+TEST_F(ParserPacketTooShortTest, LookAheadSwitchKey) {
+  auto packet = get_pkt(packet_nbytes);
+  ParseSwitchKeyBuilder builder;
+  builder.push_back_lookahead(0, header_nbits);
+  parse_state.set_key_builder(builder);
+  parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
+}
+
+TEST_F(ParserPacketTooShortTest, LookAheadSwitchKeyMidByte) {
+  // After shifting by one byte, (3,16) needs 3 more bytes (the extra byte
+  // comes from the mid-byte start) and (0,8) needs 1, so the key needs 3.
+  // A packet with only 2 remaining bytes is one byte too few.
+  auto packet = get_pkt(3);
+  parse_state.add_shift(1);
+  ParseSwitchKeyBuilder builder;
+  builder.push_back_lookahead(3, 16);
+  builder.push_back_lookahead(0, 8);
+  parse_state.set_key_builder(builder);
+  parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
+}
+
+TEST_F(ParserPacketTooShortTest, LookAheadSwitchKeyMidByteExact) {
+  // Exactly enough bytes for the (3,16) + (0,8) key after shifting by one.
+  auto packet = get_pkt(4);
+  parse_state.add_shift(1);
+  ParseSwitchKeyBuilder builder;
+  builder.push_back_lookahead(3, 16);
+  builder.push_back_lookahead(0, 8);
+  parse_state.set_key_builder(builder);
+  parse_and_check_no_error(&packet);
 }
 
 TEST_F(ParserPacketTooShortTest, Shift) {

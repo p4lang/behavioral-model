@@ -21,6 +21,7 @@
 #include <bm/bm_sim/core/primitives.h>
 #include <bm/spdlog/fmt/ostr.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <unordered_set>
@@ -34,6 +35,13 @@ ParserLookAhead
 ParserLookAhead::make(int offset, int bitwidth) {
   return {offset / 8, offset % 8, bitwidth,
           static_cast<size_t>((bitwidth + 7) / 8)};
+}
+
+size_t
+ParserLookAhead::required_bytes() const {
+  if (bitwidth == 0) return static_cast<size_t>(byte_offset);
+  return static_cast<size_t>(byte_offset) +
+      (static_cast<size_t>(bit_offset) + static_cast<size_t>(bitwidth) + 7) / 8;
 }
 
 void
@@ -85,7 +93,7 @@ ParserOpSet<ParserLookAhead>::operator()(Packet *pkt, const char *data,
                                          size_t *bytes_parsed) const {
   static thread_local ByteContainer bc;
   auto phv = pkt->get_phv();
-  if (pkt->get_data_size() - *bytes_parsed < src.nbytes)
+  if (pkt->get_data_size() - *bytes_parsed < src.required_bytes())
     throw parser_exception_core(ErrorCodeMap::Core::PacketTooShort);
   auto &f_dst = phv->get_field(dst.header, dst.offset);
   auto f_bits = f_dst.get_nbits();
@@ -190,12 +198,19 @@ ParseSwitchKeyBuilder::push_back_union_stack_field(
 void
 ParseSwitchKeyBuilder::push_back_lookahead(int offset, int bitwidth) {
   entries.push_back(Entry::make_lookahead(offset, bitwidth));
+  max_lookahead_bytes = std::max(max_lookahead_bytes,
+                                 entries.back().lookahead.required_bytes());
   bitwidths.push_back(bitwidth);
 }
 
 std::vector<int>
 ParseSwitchKeyBuilder::get_bitwidths() const {
   return bitwidths;
+}
+
+size_t
+ParseSwitchKeyBuilder::get_required_bytes() const {
+  return max_lookahead_bytes;
 }
 
 void
@@ -1063,6 +1078,11 @@ ParseState::find_next_state(Packet *pkt, const char *data,
       get_name());
     return default_next_state;
   }
+
+  // Check that enough bytes remain for lookahead reads.
+  if (pkt->get_data_size() - *bytes_parsed <
+      key_builder.get_required_bytes())
+    throw parser_exception_core(ErrorCodeMap::Core::PacketTooShort);
 
   // build key
   static thread_local ByteContainer key;

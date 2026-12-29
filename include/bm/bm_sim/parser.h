@@ -58,6 +58,11 @@ struct ParserLookAhead {
 
   static ParserLookAhead make(int offset, int bitwidth);
 
+  // Number of packet bytes touched by peek() starting at the current
+  // parse position. generic_extract may read one byte past
+  // ceil(bitwidth/8) when bit_offset is non-zero.
+  size_t required_bytes() const;
+
   void peek(const char *data, ByteContainer *res) const;
 };
 
@@ -98,6 +103,8 @@ class ParseSwitchKeyBuilder {
 
   std::vector<int> get_bitwidths() const;
 
+  size_t get_required_bytes() const;
+
   void operator()(const PHV &phv, const char *data, ByteContainer *key) const;
 
  private:
@@ -128,6 +135,7 @@ class ParseSwitchKeyBuilder {
 
   std::vector<Entry> entries{};
   std::vector<int> bitwidths{};
+  size_t max_lookahead_bytes{0};
 };
 
 class ParseState;
