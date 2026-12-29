@@ -40,7 +40,17 @@ McSimplePre::mc_mgrp_create(const mgrp_t mgid, mgrp_hdl_t *mgrp_hdl) {
 McSimplePre::McReturnCode
 McSimplePre::mc_mgrp_destroy(mgrp_hdl_t mgrp_hdl) {
   std::unique_lock<std::shared_mutex> lock(mutex);
-  mgid_entries.erase(mgrp_hdl);
+  auto it = mgid_entries.find(mgrp_hdl);
+  if (it == mgid_entries.end()) {
+    return SUCCESS;
+  }
+  for (const auto l1_hdl : it->second.l1_list) {
+    auto l1_it = l1_entries.find(l1_hdl);
+    if (l1_it != l1_entries.end()) {
+      l1_it->second.is_associated = false;
+    }
+  }
+  mgid_entries.erase(it);
   Logger::get()->debug("mgrp node deleted for mgid {}", mgrp_hdl);
   return SUCCESS;
 }

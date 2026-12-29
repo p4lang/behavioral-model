@@ -156,6 +156,27 @@ TEST(McSimplePre, DestroyWithoutDissociate) {
   EXPECT_TRUE(egress_info_2.empty());
 }
 
+TEST(McSimplePre, DestroyGroupWithoutDissociate) {
+  McSimplePre pre;
+  McSimplePre::mgrp_t mgid = 0x400;
+  McSimplePre::mgrp_hdl_t mgrp_hdl;
+  McSimplePre::l1_hdl_t l1_hdl;
+  McSimplePre::rid_t rid = 0x200;
+  McSimplePre::egress_port_t port = 9;
+  McSimplePre::PortMap port_map;
+  port_map[port] = 1;
+  McSimplePre::McIn ingress_info = {mgid};
+
+  EXPECT_EQ(McSimplePre::SUCCESS, pre.mc_mgrp_create(mgid, &mgrp_hdl));
+  EXPECT_EQ(McSimplePre::SUCCESS, pre.mc_node_create(rid, port_map, &l1_hdl));
+  EXPECT_EQ(McSimplePre::SUCCESS, pre.mc_node_associate(mgrp_hdl, l1_hdl));
+
+  EXPECT_EQ(McSimplePre::SUCCESS, pre.mc_mgrp_destroy(mgrp_hdl));
+  EXPECT_TRUE(pre.replicate(ingress_info).empty());
+
+  // The node must be dissociated when the group is destroyed.
+  EXPECT_EQ(McSimplePre::SUCCESS, pre.mc_node_destroy(l1_hdl));
+}
 
 TEST(McSimplePreLAG, Replicate) {
   McSimplePreLAG pre;
