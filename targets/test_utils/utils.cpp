@@ -41,12 +41,30 @@ NNEventListener::start() {
   started = true;
 }
 
+bool
+NNEventListener::wait_for_subscription(
+    const std::function<void()> &publish_config_change,
+    unsigned int timeout_ms) {
+  using clock = std::chrono::steady_clock;
+  auto tp_end = clock::now() + std::chrono::milliseconds(timeout_ms);
+  std::unique_lock<std::mutex> lock(mutex);
+  while (!subscribed) {
+    if (clock::now() > tp_end) return false;
+    lock.unlock();
+    publish_config_change();
+    lock.lock();
+    cond_new_event.wait_for(lock, std::chrono::milliseconds(10),
+                            [this] { return subscribed; });
+  }
+  return true;
+}
+
 void
 NNEventListener::get_and_remove_events(const std::string &pid,
                                        std::vector<NNEvent> *pevents,
                                        size_t num_events,
                                        unsigned int timeout_ms) {
-  using clock = std::chrono::system_clock;
+  using clock = std::chrono::steady_clock;
   clock::time_point tp_start = clock::now();
   clock::time_point tp_end = tp_start + std::chrono::milliseconds(timeout_ms);
   std::unique_lock<std::mutex> lock(mutex);
@@ -113,6 +131,13 @@ NNEventListener::receive_loop() {
           object_id = msg->table_id;
         }
         break;
+      case CONFIG_CHANGE:
+        {
+          std::unique_lock<std::mutex> lock(mutex);
+          subscribed = true;
+          cond_new_event.notify_all();
+        }
+        continue;
       case ACTION_EXECUTE:
         {
           struct msg_t : msg_hdr_t {

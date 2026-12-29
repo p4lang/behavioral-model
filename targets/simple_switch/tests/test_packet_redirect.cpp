@@ -92,6 +92,10 @@ class SimpleSwitch_PacketRedirectP4 : public ::testing::Test {
     packet_inject.set_packet_receiver(cb, nullptr);
 
     events.start();
+#ifdef BM_ELOG_ON
+    ASSERT_TRUE(events.wait_for_subscription(
+        [] { bm::EventLogger::get()->config_change(); }));
+#endif
 
     // default actions for all tables
     test_switch->mt_set_default_action(0, "t_ingress_1", "_nop", ActionData());

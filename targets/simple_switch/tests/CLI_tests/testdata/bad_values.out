@@ -1,0 +1,39 @@
+????
+Invalid match key: Error while parsing -1 - Input should be non-negative and fit within 9 bits
+????
+Invalid match key: Error while parsing 512 - Input should be non-negative and fit within 9 bits
+????
+Invalid match key: Error while parsing 1000 - Input should be non-negative and fit within 9 bits
+????
+Adding entry to exact match table send_frame
+match key:           EXACT-01:ff
+action:              rewrite_mac
+runtime data:        00:00:00:00:00:01
+Entry has been added with handle 0
+????
+Invalid match key: Error while parsing 10.0.0.256 - Invalid IPv4 address
+????
+Invalid runtime data: Error while parsing 00:00:00:00:00:1ff - Invalid MAC address
+????
+Invalid runtime data: Error while parsing 00:00:00:00:00:-1 - Invalid MAC address
+????
+Invalid runtime data: Error while parsing 512 - Input should be non-negative and fit within 9 bits
+????
+Member has been created with handle 0
+????
+Invalid match key: Invalid prefix length abc, it should be between 0 and 32
+????
+Invalid match key: Invalid prefix length 33, it should be between 0 and 32
+????
+Adding entry to indirect match table ecmp_group
+Entry has been added with handle 0
+????
+Adding entry to indirect match table ecmp_group
+Entry has been added with handle 1
+????
+1
+????
+0
+????
+2
+????

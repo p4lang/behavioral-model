@@ -49,6 +49,9 @@ namespace bm {
 //! packet
 //!   - BMLOG_TRACE(), or BMLOG_TRACE_PKT() for messages regarding a specific
 //! packet
+//!
+//! To log an object of a class that only has an `operator<<`, such as Data,
+//! include `bm/spdlog/fmt/ostr.h` and use `fmt::streamed(obj)`.
 class Logger {
  public:
   //! Different log levels
@@ -81,10 +84,10 @@ class Logger {
   //! Log all messages to stdout.
   static void set_logger_console();
 
-  //! Log all messages to the given file. If \p force_flush is true, the logger
-  //! will flush to disk after every log message. \p max_size is the maximum
-  //! size of a single log file in bytes before rotation. \p max_files is the
-  //! number of rotated backup files to keep.
+  //! Log all messages to the file `<filename>.txt`. If \p force_flush is true,
+  //! the logger will flush to disk after every log message. \p max_size is the
+  //! maximum size of a single log file in bytes before rotation. \p max_files
+  //! is the number of rotated backup files to keep.
   static void set_logger_file(const std::string &filename,
                               bool force_flush = false,
                               size_t max_size = 1024 * 1024 * 5,

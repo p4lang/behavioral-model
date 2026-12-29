@@ -117,6 +117,18 @@ TEST(Switch, ConfigOptions) {
   ASSERT_EQ("12345", config_options.at("key2"));
 }
 
+TEST(Switch, HashConfigBadName) {
+  SwitchTest sw;
+  ASSERT_EQ(0, sw.init_objects_empty(0, nullptr));
+
+  ASSERT_EQ(CustomCrcErrorCode::INVALID_CALCULATION_NAME,
+            sw.set_crc16_custom_parameters(0, "bad_name", {}));
+  ASSERT_EQ(CustomCrcErrorCode::INVALID_CALCULATION_NAME,
+            sw.set_crc32_custom_parameters(0, "bad_name", {}));
+  ASSERT_EQ(ToeplitzErrorCode::INVALID_CALCULATION_NAME,
+            sw.set_toeplitz_key(0, "bad_name", ToeplitzMgr::key_t(4, '\x00')));
+}
+
 TEST(Switch, InitObjectsEmpty) {
   SwitchTest sw;
   ASSERT_EQ(0, sw.init_objects_empty(0, nullptr));

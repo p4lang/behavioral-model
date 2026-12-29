@@ -1,0 +1,11 @@
+????
+Error: Wrong number of args, expected 2 but got 1
+????
+Error: Toeplitz hash key must be a hex string
+????
+Error: Toeplitz hash key must be a multiple of 4 bytes in length
+????
+Invalid Toeplitz hash operation (INVALID_CALCULATION_NAME)
+????
+Invalid Toeplitz hash operation (WRONG_TYPE_CALCULATION)
+????

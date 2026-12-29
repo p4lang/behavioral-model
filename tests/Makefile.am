@@ -76,6 +76,7 @@ test_core_primitives \
 test_control_flow \
 test_assert_assume \
 test_log_msg \
+test_logger \
 test_ras
 
 check_PROGRAMS = $(TESTS) test_all
@@ -119,6 +120,7 @@ test_core_primitives_SOURCES = $(common_source) test_core_primitives.cpp
 test_control_flow_SOURCES    = $(common_source) test_control_flow.cpp
 test_assert_assume_SOURCES   = $(common_source) test_assert_assume.cpp
 test_log_msg_SOURCES         = $(common_source) test_log_msg.cpp
+test_logger_SOURCES          = $(common_source) test_logger.cpp
 test_ras_SOURCES             = $(common_source) test_ras.cpp
 
 test_all_SOURCES = $(common_source) \
@@ -160,6 +162,7 @@ test_core_primitives.cpp \
 test_control_flow.cpp \
 test_assert_assume.cpp \
 test_log_msg.cpp \
+test_logger.cpp \
 test_ras.cpp
 
 EXTRA_DIST = \

@@ -11,6 +11,9 @@
 #include <bm/bm_sim/logger.h>
 
 #include <bm/spdlog/sinks/null_sink.h>
+#include <bm/spdlog/sinks/ostream_sink.h>
+#include <bm/spdlog/sinks/rotating_file_sink.h>
+#include <bm/spdlog/sinks/stdout_sinks.h>
 
 #include <iosfwd>
 #include <memory>
@@ -39,8 +42,9 @@ void
 Logger::set_logger_file(const std::string &filename, bool force_flush,
                         size_t max_size, size_t max_files) {
   drop_logger();
-  auto logger_ = spdlog::rotating_logger_mt("bmv2", filename,
-                                            max_size, max_files, force_flush);
+  auto logger_ = spdlog::rotating_logger_mt("bmv2", filename + ".txt",
+                                            max_size, max_files);
+  if (force_flush) logger_->flush_on(spdlog::level::trace);
   logger = logger_.get();
   set_pattern();
   logger_->set_level(to_spd_level(LogLevel::DEBUG));
@@ -100,12 +104,14 @@ Logger::to_spd_level(LogLevel level) {
     case LogLevel::TRACE: return spdL::trace;
     case LogLevel::DEBUG: return spdL::debug;
     case LogLevel::INFO: return spdL::info;
-    case LogLevel::NOTICE: return spdL::notice;
+    // spdlog has no "notice" level: the next higher level is "warn"
+    case LogLevel::NOTICE: return spdL::warn;
     case LogLevel::WARN: return spdL::warn;
     case LogLevel::ERROR: return spdL::err;
     case LogLevel::CRITICAL: return spdL::critical;
-    case LogLevel::ALERT: return spdL::alert;
-    case LogLevel::EMERG: return spdL::emerg;
+    // spdlog has no level above "critical"
+    case LogLevel::ALERT: return spdL::off;
+    case LogLevel::EMERG: return spdL::off;
     case LogLevel::OFF: return spdL::off;
     default: return spdL::off;
   }

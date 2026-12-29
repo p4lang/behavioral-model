@@ -18,6 +18,7 @@
 #include <exception>
 #include <iostream>
 #include <istream>
+#include <limits>
 #include <ostream>
 #include <set>
 #include <string>
@@ -890,9 +891,23 @@ P4Objects::init_parse_vsets(const Json::Value &cfg_root) {
     dup_id_checker.add(parse_vset_id);
     const size_t parse_vset_cbitwidth =
         cfg_parse_vset["compressed_bitwidth"].asUInt();
+    // no limit if the compiler did not provide one
+    size_t parse_vset_max_size = std::numeric_limits<size_t>::max();
+    if (cfg_parse_vset.isMember("max_size")) {
+      const Json::Value &cfg_max_size = cfg_parse_vset["max_size"];
+      if (!cfg_max_size.isUInt64() ||
+          cfg_max_size.asUInt64() > std::numeric_limits<size_t>::max()) {
+        throw json_exception(
+            EFormat() << "Invalid 'max_size' for parser value set '"
+                      << parse_vset_name << "'",
+            cfg_parse_vset);
+      }
+      parse_vset_max_size = cfg_max_size.asUInt64();
+    }
 
     std::unique_ptr<ParseVSet> vset(
-        new ParseVSet(parse_vset_name, parse_vset_id, parse_vset_cbitwidth));
+        new ParseVSet(parse_vset_name, parse_vset_id, parse_vset_cbitwidth,
+                      parse_vset_max_size));
     add_parse_vset(parse_vset_name, std::move(vset));
   }
 }
@@ -2215,7 +2230,6 @@ P4Objects::init_objects(std::istream *is,
                         const std::set<header_field_pair> &required_fields,
                         const ForceArith &arith_objects) {
   Json::Value cfg_root;
-  (*is) >> cfg_root;
 
   if (!notifications_transport) {
     this->notifications_transport = std::shared_ptr<TransportIface>(
@@ -2227,6 +2241,12 @@ P4Objects::init_objects(std::istream *is,
   InitState init_state;
 
   try {
+    Json::CharReaderBuilder reader_builder;
+    std::string errs;
+    if (!Json::parseFromStream(reader_builder, *is, &cfg_root, &errs)) {
+      throw json_exception(EFormat() << "Error parsing JSON input:\n" << errs);
+    }
+
     check_json_version(cfg_root);
 
     init_enums(cfg_root);
@@ -2681,6 +2701,12 @@ Pipeline *
 P4Objects::get_pipeline_rt(const std::string &name) const {
   auto it = pipelines_map.find(name);
   return (it != pipelines_map.end()) ? it->second.get() : nullptr;
+}
+
+NamedCalculation *
+P4Objects::get_named_calculation_rt(const std::string &name) const {
+  auto it = calculations.find(name);
+  return (it != calculations.end()) ? it->second.get() : nullptr;
 }
 
 ExternType *

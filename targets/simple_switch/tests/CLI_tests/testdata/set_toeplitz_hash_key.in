@@ -1,0 +1,5 @@
+set_toeplitz_hash_key ecmp_hash
+set_toeplitz_hash_key ecmp_hash xyz
+set_toeplitz_hash_key ecmp_hash 0011
+set_toeplitz_hash_key bad_name 00000001
+set_toeplitz_hash_key ecmp_hash 00000001

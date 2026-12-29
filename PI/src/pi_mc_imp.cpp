@@ -9,6 +9,7 @@
  */
 
 #include <bm/bm_sim/_assert.h>
+#include <bm/bm_sim/logger.h>
 #include <bm/bm_sim/simple_pre.h>
 #include <bm/bm_sim/simple_pre_lag.h>
 #include <bm/bm_sim/switch.h>
@@ -16,11 +17,10 @@
 #include <PI/pi_mc.h>
 #include <PI/target/pi_mc_imp.h>
 
-#include <algorithm>  // for std::reverse
 #include <cstdint>
 #include <limits>
 #include <memory>
-#include <string>
+#include <optional>
 
 #include "common.h"
 
@@ -57,18 +57,20 @@ bool type_can_fit_value(const V value) {
            (topT < topV && value > static_cast<V>(topT)));
 }
 
-// TODO(antonin): Unfortunately ports outside of the supported range
-// (PORT_MAP_SIZE) will simply be silently ignored when building the PortMap
-// object.
-McSimplePre::PortMap convert_map(const pi_mc_port_t *eg_ports,
-                                 size_t eg_ports_count) {
-  std::string output;
+// Returns std::nullopt if a port does not fit in the PortMap.
+std::optional<McSimplePre::PortMap> convert_map(const pi_mc_port_t *eg_ports,
+                                                size_t eg_ports_count) {
+  McSimplePre::PortMap map;
   for (size_t i = 0; i < eg_ports_count; i++) {
-    output.resize(eg_ports[i] + 1, '0');
-    output[eg_ports[i]] = '1';
+    if (eg_ports[i] < 0 || static_cast<size_t>(eg_ports[i]) >= map.size()) {
+      bm::Logger::get()->error(
+          "[PI] Multicast port {} is out of range, ports must be less than {}",
+          eg_ports[i], map.size());
+      return std::nullopt;
+    }
+    map[eg_ports[i]] = true;
   }
-  std::reverse(output.begin(), output.end());
-  return McSimplePre::PortMap(output);
+  return map;
 }
 
 }  // namespace
@@ -131,9 +133,11 @@ pi_status_t _pi_mc_node_create(pi_mc_session_handle_t session_handle,
   auto pre = get_pre();
   if (pre == nullptr) return PI_STATUS_TARGET_ERROR;
 
+  auto port_map = convert_map(eg_ports, eg_ports_count);
+  if (!port_map) return PI_STATUS_TARGET_ERROR;
+
   McSimplePre::l1_hdl_t node_h;
-  auto rc = pre->mc_node_create(
-      rid, convert_map(eg_ports, eg_ports_count), &node_h);
+  auto rc = pre->mc_node_create(rid, *port_map, &node_h);
   if (rc != McSimplePre::McReturnCode::SUCCESS)
     return pibmv2::convert_error_code(rc);
   // This relies on knowledge of how the bmv2 PRE is implemented: even though
@@ -154,8 +158,10 @@ pi_status_t _pi_mc_node_modify(pi_mc_session_handle_t session_handle,
   auto pre = get_pre();
   if (pre == nullptr) return PI_STATUS_TARGET_ERROR;
 
-  auto rc = pre->mc_node_update(
-      node_handle, convert_map(eg_ports, eg_ports_count));
+  auto port_map = convert_map(eg_ports, eg_ports_count);
+  if (!port_map) return PI_STATUS_TARGET_ERROR;
+
+  auto rc = pre->mc_node_update(node_handle, *port_map);
   if (rc != McSimplePre::McReturnCode::SUCCESS)
     return pibmv2::convert_error_code(rc);
   return PI_STATUS_SUCCESS;

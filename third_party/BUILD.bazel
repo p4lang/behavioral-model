@@ -14,7 +14,6 @@ cc_library(
     hdrs = glob([
         "spdlog/bm/spdlog/*.h",
         "spdlog/bm/spdlog/**/*.h",
-        "spdlog/bm/spdlog/**/*.cc",
     ]),
     includes = ["spdlog"],
 )

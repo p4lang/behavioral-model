@@ -1,0 +1,40 @@
+????
+Adding entry to exact match table forward
+match key:           EXACT-0a:00:00:01
+action:              set_dmac
+runtime data:        00:00:00:00:00:01
+Entry has been added with handle 0
+????
+Modifying entry 0 for exact match table forward
+????
+Dumping entry 0x0
+Match key:
+* routing_metadata.nhop_ipv4: EXACT     0a000001
+Action entry: _drop - 
+????
+Modifying entry 0 for exact match table forward
+????
+Dumping entry 0x0
+Match key:
+* routing_metadata.nhop_ipv4: EXACT     0a000001
+Action entry: set_dmac - 02
+????
+Modifying entry 0 for exact match table forward
+????
+Dumping entry 0x0
+Match key:
+* routing_metadata.nhop_ipv4: EXACT     0a000001
+Action entry: set_dmac - 03
+????
+Error: Action set_dmac needs 1 parameters
+????
+Member has been created with handle 0
+????
+????
+Dumping member 0
+Action entry: _drop - 
+????
+????
+Dumping member 0
+Action entry: set_nhop - 0a000002, 02
+????

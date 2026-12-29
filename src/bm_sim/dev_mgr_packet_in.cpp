@@ -265,7 +265,7 @@ PacketInDevMgrImp::handle_msg(void *msg) {
       }
       if (pkt_handler) {
         char *data = static_cast<char *>(msg) + sizeof(packet_hdr);
-        BMLOG_TRACE("Packet in received on port {}", packet_hdr.port);
+        BMLOG_TRACE("Packet in received on port {}", int{packet_hdr.port});
         pkt_handler(packet_hdr.port, data, packet_hdr.more, pkt_cookie);
       }
       break;

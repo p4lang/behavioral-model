@@ -15,6 +15,8 @@
 
 #include <bitset>
 #include <set>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 using namespace bm;
@@ -548,4 +550,39 @@ TEST(McSimplePreLAG, ConfigurableLimits) {
   // 3rd node should fail with TABLE_FULL
   rc = pre.mc_node_create(0x102, {}, lag_map, &l1_hdl3);
   ASSERT_EQ(rc, McSimplePre::TABLE_FULL);
+}
+
+// Port maps arrive from the control plane as strings, highest port first.
+TEST(McSimplePre, PortMapFromString) {
+  const size_t size = McSimplePre::PORT_MAP_SIZE;
+
+  // ports 1 and 5
+  const McSimplePre::PortMap port_map(std::string("100010"));
+  for (size_t port = 0; port < size; port++)
+    EXPECT_EQ(port == 1 || port == 5, port_map[port]) << "port " << port;
+
+  // leading zeros beyond the size of the map are accepted
+  const McSimplePre::PortMap padded(std::string(100, '0') +
+                                    std::string(size - 6, '0') + "100010");
+  for (size_t port = 0; port < size; port++)
+    EXPECT_EQ(port == 1 || port == 5, padded[port]) << "port " << port;
+
+  // the highest port that fits
+  const McSimplePre::PortMap highest("1" + std::string(size - 1, '0'));
+  EXPECT_TRUE(highest[size - 1]);
+
+  // the first port that does not fit is rejected
+  EXPECT_THROW(McSimplePre::PortMap{"1" + std::string(size, '0')},
+               std::out_of_range);
+
+  // ports 1 and size + 88 together: rejected, instead of shifting port 1 off
+  // the map and setting port size - 1
+  std::string too_large(size + 89, '0');
+  too_large.front() = '1';
+  too_large[too_large.size() - 2] = '1';
+  EXPECT_THROW(McSimplePre::PortMap{too_large}, std::out_of_range);
+
+  // characters other than 0 and 1 are still rejected
+  EXPECT_THROW(McSimplePre::PortMap{"x" + std::string(size, '0')},
+               std::invalid_argument);
 }

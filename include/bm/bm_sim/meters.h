@@ -147,6 +147,8 @@ class Meter {
   //!   - `2 <-> RED`
   //! You can optionally provide a pre-color for the meter. If the computed
   //! color is less than the pre-color, the pre-color will be returned instead.
+  //! As in the color-aware mode of RFC 2698, the packet takes tokens only from
+  //! the rates whose color is higher than the pre-color.
   color_t execute(const Packet &pkt, color_t pre_color = 0);
 
   //! Overload that takes the current time explicitly. Used to make tests

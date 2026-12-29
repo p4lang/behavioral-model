@@ -248,6 +248,29 @@ TEST_F(SimpleSwitchGrpcTest_Multicast, 2Rids3Ports) {
   }
 }
 
+TEST_F(SimpleSwitchGrpcTest_Multicast, UnsortedPorts) {
+  int16_t group_id = 11;
+  GroupEntry group;
+  group.set_multicast_group_id(group_id);
+
+  // Mix egress_port and port fields so PI keeps {5, 1} unsorted when calling
+  // _pi_mc_node_create; convert_map must preserve both ports.
+  auto *r1 = group.add_replicas();
+  r1->set_egress_port(5);
+  r1->set_instance(1);
+  auto *r2 = group.add_replicas();
+  r2->set_port(std::string(1, '\x01'));
+  r2->set_instance(1);
+
+  auto status = create_group(group);
+  EXPECT_TRUE(status.ok());
+  send_packet(group_id);
+  auto received = receive_packets(2);
+  std::set<Replica> expected({Replica(5, 1), Replica(1, 1)});
+  EXPECT_EQ(expected, received);
+  EXPECT_TRUE(delete_group(group).ok());
+}
+
 // The multicast program parsers the first 16 bits of the packet and clones
 // (i2e) the packet to the session id specified by the parsed value. On egress,
 // the first 16 bits of the packet are replaced with the (multicast) rid. The

@@ -15,6 +15,7 @@
 #include <bm/bm_sim/options_parse.h>
 #include <bm/bm_sim/packet_tracer.h>
 #include <bm/config.h>
+#include <bm/spdlog/sinks/rotating_file_sink.h>
 
 #include <cassert>
 #include <filesystem>
@@ -360,6 +361,14 @@ OptionsParser::parse(int argc, char *argv[], TargetParserIface *tp,
                 << "not specified\n";
     } else {
       log_max_files = vm["log-file-max-files"].as<size_t>();
+      // The rotating file sink of spdlog throws for larger values
+      constexpr size_t max_files =
+          spdlog::sinks::rotating_file_sink_mt::MaxFiles;
+      if (log_max_files > max_files) {
+        outstream << "Error: --log-file-max-files must be at most "
+                  << max_files << "\n";
+        exit(1);
+      }
     }
   }
 

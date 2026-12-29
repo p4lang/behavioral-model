@@ -661,8 +661,7 @@ Context::parse_vset_add(const std::string &parse_vset_name,
   std::shared_lock<std::shared_mutex> lock(request_mutex);
   ParseVSet *parse_vset = p4objects_rt->get_parse_vset_rt(parse_vset_name);
   if (!parse_vset) return ParseVSet::ErrorCode::INVALID_PARSE_VSET_NAME;
-  parse_vset->add(value);
-  return ParseVSet::ErrorCode::SUCCESS;
+  return parse_vset->add(value);
 }
 
 ParseVSet::ErrorCode
@@ -708,7 +707,7 @@ Context::set_crc_custom_parameters(
     const std::string &calc_name,
     const typename CustomCrcMgr<T>::crc_config_t &crc_config) {
   std::shared_lock<std::shared_mutex> lock(request_mutex);
-  auto *named_calculation = p4objects_rt->get_named_calculation(calc_name);
+  auto *named_calculation = p4objects_rt->get_named_calculation_rt(calc_name);
   if (!named_calculation) return CustomCrcErrorCode::INVALID_CALCULATION_NAME;
   return CustomCrcMgr<T>::update_config(named_calculation, crc_config);
 }
@@ -725,7 +724,7 @@ Context::set_toeplitz_key(
     const std::string &calc_name,
     const ToeplitzMgr::key_t &key) {
   std::shared_lock<std::shared_mutex> lock(request_mutex);
-  auto *named_calculation = p4objects_rt->get_named_calculation(calc_name);
+  auto *named_calculation = p4objects_rt->get_named_calculation_rt(calc_name);
   if (!named_calculation) return ToeplitzErrorCode::INVALID_CALCULATION_NAME;
   return ToeplitzMgr::update_key(named_calculation, key);
 }
