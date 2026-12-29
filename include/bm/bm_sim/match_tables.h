@@ -473,7 +473,7 @@ class MatchTableIndirect : public MatchTableAbstract {
   ActionProfile *action_profile{nullptr};
   bool default_set{false};
   ActionEntry empty_action{};
-  ActionEntry empty_group_action{}; // for lookups yielding empty groups
+  ActionEntry empty_group_action{};  // for lookups yielding empty groups
 };
 
 class MatchTableIndirectWS : public MatchTableIndirect {

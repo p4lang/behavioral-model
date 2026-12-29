@@ -691,7 +691,6 @@ MatchTableIndirect::set_action_profile(ActionProfile *action_profile) {
 
 void MatchTableIndirect::set_empty_group_action(const ActionFn *action_fn,
                                                 ActionData action_data) {
-
   assert(action_fn);
   assert(action_data.size() == action_fn->get_num_params());
   empty_group_action = ActionEntry(
@@ -721,7 +720,6 @@ MatchTableIndirect::lookup(const Packet &pkt,
 
   const IndirectIndex &index = (*hit) ? *res.value : default_index;
   if (index.is_grp() && action_profile->group_is_empty(index.get_grp())) {
-
     if (*hit && empty_group_action.action_fn.get_action_fn()) {
       *next_node =
           get_next_node(empty_group_action.action_fn.get_action_id());
