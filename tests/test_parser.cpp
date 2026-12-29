@@ -1635,10 +1635,25 @@ TEST_F(ParserPacketTooShortTest, LookAhead) {
   parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
 }
 
+TEST_F(ParserPacketTooShortTest, LookAheadMidByte) {
+  auto packet = get_pkt(1);
+  parse_state.add_set_from_lookahead(testHeader, 0, 4, 8);
+  parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
+}
+
 TEST_F(ParserPacketTooShortTest, LookAheadSwitchKey) {
   auto packet = get_pkt(packet_nbytes);
   ParseSwitchKeyBuilder builder;
   builder.push_back_lookahead(0, header_nbits);
+  parse_state.set_key_builder(builder);
+  parse_state.set_default_switch_case(&parse_state);
+  parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
+}
+
+TEST_F(ParserPacketTooShortTest, LookAheadSwitchKeyMidByte) {
+  auto packet = get_pkt(1);
+  ParseSwitchKeyBuilder builder;
+  builder.push_back_lookahead(4, 8);
   parse_state.set_key_builder(builder);
   parse_state.set_default_switch_case(&parse_state);
   parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
