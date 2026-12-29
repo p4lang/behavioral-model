@@ -37,6 +37,13 @@ ParserLookAhead::make(int offset, int bitwidth) {
           static_cast<size_t>((bitwidth + 7) / 8)};
 }
 
+size_t
+ParserLookAhead::required_bytes() const {
+  if (bitwidth == 0) return static_cast<size_t>(byte_offset);
+  return static_cast<size_t>(byte_offset) +
+      (static_cast<size_t>(bit_offset) + static_cast<size_t>(bitwidth) + 7) / 8;
+}
+
 void
 ParserLookAhead::peek(const char *data, ByteContainer *res) const {
   auto old_size = res->size();
@@ -86,13 +93,7 @@ ParserOpSet<ParserLookAhead>::operator()(Packet *pkt, const char *data,
                                          size_t *bytes_parsed) const {
   static thread_local ByteContainer bc;
   auto phv = pkt->get_phv();
-  // generic_extract may touch one byte past ceil(bitwidth/8) when the
-  // lookahead starts part-way through a byte.
-  size_t required_bytes = static_cast<size_t>(src.byte_offset) +
-      (src.bitwidth == 0
-           ? 0
-           : static_cast<size_t>((src.bit_offset + src.bitwidth + 7) / 8));
-  if (pkt->get_data_size() - *bytes_parsed < required_bytes)
+  if (pkt->get_data_size() - *bytes_parsed < src.required_bytes())
     throw parser_exception_core(ErrorCodeMap::Core::PacketTooShort);
   auto &f_dst = phv->get_field(dst.header, dst.offset);
   auto f_bits = f_dst.get_nbits();
@@ -196,16 +197,9 @@ ParseSwitchKeyBuilder::push_back_union_stack_field(
 
 void
 ParseSwitchKeyBuilder::push_back_lookahead(int offset, int bitwidth) {
-  auto lookahead = ParserLookAhead::make(offset, bitwidth);
-  // generic_extract may touch one byte past ceil(bitwidth/8) when the
-  // lookahead starts part-way through a byte.
-  size_t required_bytes = static_cast<size_t>(lookahead.byte_offset) +
-      (lookahead.bitwidth == 0
-           ? 0
-           : static_cast<size_t>(
-                 (lookahead.bit_offset + lookahead.bitwidth + 7) / 8));
-  max_lookahead_bytes = std::max(max_lookahead_bytes, required_bytes);
   entries.push_back(Entry::make_lookahead(offset, bitwidth));
+  max_lookahead_bytes = std::max(max_lookahead_bytes,
+                                 entries.back().lookahead.required_bytes());
   bitwidths.push_back(bitwidth);
 }
 

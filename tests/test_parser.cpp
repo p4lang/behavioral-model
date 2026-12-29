@@ -1646,17 +1646,31 @@ TEST_F(ParserPacketTooShortTest, LookAheadSwitchKey) {
   ParseSwitchKeyBuilder builder;
   builder.push_back_lookahead(0, header_nbits);
   parse_state.set_key_builder(builder);
-  parse_state.set_default_switch_case(&parse_state);
   parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
 }
 
 TEST_F(ParserPacketTooShortTest, LookAheadSwitchKeyMidByte) {
-  auto packet = get_pkt(1);
+  // After shifting by one byte, (3,16) needs 3 more bytes (the extra byte
+  // comes from the mid-byte start) and (0,8) needs 1, so the key needs 3.
+  // A packet with only 2 remaining bytes is one byte too few.
+  auto packet = get_pkt(3);
+  parse_state.add_shift(1);
   ParseSwitchKeyBuilder builder;
-  builder.push_back_lookahead(4, 8);
+  builder.push_back_lookahead(3, 16);
+  builder.push_back_lookahead(0, 8);
   parse_state.set_key_builder(builder);
-  parse_state.set_default_switch_case(&parse_state);
   parse_and_check_error(&packet, ErrorCodeMap::Core::PacketTooShort);
+}
+
+TEST_F(ParserPacketTooShortTest, LookAheadSwitchKeyMidByteExact) {
+  // Exactly enough bytes for the (3,16) + (0,8) key after shifting by one.
+  auto packet = get_pkt(4);
+  parse_state.add_shift(1);
+  ParseSwitchKeyBuilder builder;
+  builder.push_back_lookahead(3, 16);
+  builder.push_back_lookahead(0, 8);
+  parse_state.set_key_builder(builder);
+  parse_and_check_no_error(&packet);
 }
 
 TEST_F(ParserPacketTooShortTest, Shift) {
