@@ -1984,6 +1984,48 @@ P4Objects::init_pipelines(const Json::Value &cfg_root,
         }
       }
 
+      if (cfg_table.isMember("empty_group_action")) {
+        const auto table_type = cfg_table["type"].asString();
+
+        if (table_type != "indirect_ws") {
+          throw json_exception(
+            "'empty_group_action' requires an indirect_ws table",
+            cfg_table);
+        }
+
+        const auto &cfg_empty = cfg_table["empty_group_action"];
+
+        if (!cfg_empty.isObject() ||
+            !cfg_empty["action_id"].isInt() ||
+            !cfg_empty["action_data"].isArray()) {
+          throw json_exception(
+              "Invalid empty_group_action configuration",
+              cfg_empty);
+        }
+
+        const p4object_id_t action_id = cfg_empty["action_id"].asInt();
+
+        const auto it = actions_map.find(action_id);
+        if (it == actions_map.end()) {
+          throw json_exception(
+            "Unknown empty-group action id",
+            cfg_empty);
+        }
+
+        const ActionFn *action = it->second.get();
+        if (get_action_rt(table_name, action->get_name()) != action) {
+          throw json_exception(
+            "Empty-group action is not an action of this table",
+            cfg_empty);
+        }
+
+        auto action_data = parse_action_data(action, cfg_empty["action_data"]);
+        auto indirect_table = static_cast<MatchTableIndirectWS *>(table);
+
+        indirect_table->set_empty_group_action(
+          action, std::move(action_data));
+      }
+
       // for 'simple' tables, it is possible to specify immutable entries
       if (cfg_table.isMember("entries")) {
         const auto table_type = cfg_table["type"].asString();

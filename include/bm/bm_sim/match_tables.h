@@ -398,6 +398,9 @@ class MatchTableIndirect : public MatchTableAbstract {
 
   void set_action_profile(ActionProfile *action_profile);
 
+  void set_empty_group_action(const ActionFn *action_fn,
+                              ActionData action_data);
+
   ActionProfile *get_action_profile() const;
 
   MatchErrorCode add_entry(const std::vector<MatchKeyParam> &match_key,
@@ -469,7 +472,8 @@ class MatchTableIndirect : public MatchTableAbstract {
   std::unique_ptr<MatchUnitAbstract<IndirectIndex> > match_unit;
   ActionProfile *action_profile{nullptr};
   bool default_set{false};
-  ActionEntry empty_action{};  // for lookups yielding empty groups
+  ActionEntry empty_action{};
+  ActionEntry empty_group_action{}; // for lookups yielding empty groups
 };
 
 class MatchTableIndirectWS : public MatchTableIndirect {

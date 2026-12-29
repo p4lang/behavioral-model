@@ -94,6 +94,90 @@ TEST(P4Objects, Empty) {
   ASSERT_EQ(0, objects.init_objects(&is, &factory));
 }
 
+TEST(P4Objects, EmptyGroupAction) {
+  std::istringstream source(JSON_TEST_STRING_2);
+
+  Json::Value cfg;
+  source >> cfg;
+
+  auto &table = cfg["pipelines"][0]["tables"][7];
+  ASSERT_EQ("IndirectWS", table["name"].asString());
+
+  table["empty_group_action"]["action_id"] = 1;
+  table["empty_group_action"]["action_data"].append("0x1234");
+
+  std::istringstream is(cfg.toStyledString());
+
+  P4Objects objects;
+  LookupStructureFactory factory;
+
+  ASSERT_EQ(0, objects.init_objects(&is, &factory));
+}
+
+TEST(P4Objects, InvalidEmptyGroupAction) {
+  std::istringstream source(JSON_TEST_STRING_2);
+
+  Json::Value cfg;
+  source >> cfg;
+
+  auto &table = cfg["pipelines"][0]["tables"][7];
+  ASSERT_EQ("IndirectWS", table["name"].asString());
+
+  Json::Value binding;
+  binding["action_id"] = 1;
+  binding["action_data"].append("0x1234");
+
+  auto expect_invalid = [&](const std::string &expected) {
+    std::istringstream is(cfg.toStyledString());
+    std::stringstream os;
+
+    P4Objects objects(os);
+    LookupStructureFactory factory;
+
+    EXPECT_NE(0, objects.init_objects(&is, &factory));
+    EXPECT_NE(std::string::npos, os.str().find(expected))
+        << os.str();
+  };
+
+  // Unknown action ID.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_id"] = 999;
+  expect_invalid("Unknown empty-group action id");
+
+  // Existing action that does not belong to the table.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_id"] = 2;
+  table["empty_group_action"]["action_data"] =
+      Json::Value(Json::arrayValue);
+  expect_invalid("Empty-group action is not an action of this table");
+
+  // Incorrect number of arguments.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_data"] =
+      Json::Value(Json::arrayValue);
+  expect_invalid("Invalid number of arguments");
+
+  // Missing action_data.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"].removeMember("action_data");
+  expect_invalid("Invalid empty_group_action configuration");
+
+  // Incorrect action_data type.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_data"] = "0x1234";
+  expect_invalid("Invalid empty_group_action configuration");
+
+  // Missing action_id.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"].removeMember("action_id");
+  expect_invalid("Invalid empty_group_action configuration");
+
+  // Property on an ordinary indirect table.
+  table.removeMember("empty_group_action");
+  cfg["pipelines"][0]["tables"][6]["empty_group_action"] = binding;
+  expect_invalid("'empty_group_action' requires an indirect_ws table");
+}
+
 TEST(P4Objects, UnknownPrimitive) {
   // NOLINTNEXTLINE(whitespace/line_length)
   std::istringstream is("{\"actions\":[{\"name\":\"_drop\",\"id\":2,\"runtime_data\":[],\"primitives\":[{\"op\":\"bad_primitive\",\"parameters\":[]}]}]}");

@@ -1986,6 +1986,136 @@ TEST_F(TableIndirectWS, EmptyGroupNextNode) {
   ASSERT_EQ(&node_miss, table->apply_action(&pkt));
 }
 
+TEST_F(TableIndirectWS, ConfiguredEmptyGroupAction) {
+  mbr_hdl_t mbr;
+  grp_hdl_t grp;
+  entry_handle_t handle;
+  entry_handle_t lookup_handle;
+  bool hit;
+
+  DummyNode node_action;
+  DummyNode node_empty;
+  DummyNode node_miss;
+
+  // A primitive that writes an action argument into a field.
+  class SetField : public ActionPrimitive<Field &, const Data &> {
+      void operator()(Field &field, const Data &data) override {
+          field.set(data);
+      }
+  };
+
+  SetField primitive;
+
+  ActionFn handler("empty_group_handler", 1, 1);
+
+  handler.push_back_primitive(&primitive);
+  handler.parameter_push_back_field(testHeader1, 1);
+  handler.parameter_push_back_action_data(0);
+
+  table->set_next_node(0, &node_action);
+  table->set_next_node(1, &node_empty);
+  table->set_next_node_miss_default(&node_miss);
+
+  ActionData data;
+  data.push_back_action_data(0x88b6u);
+
+  table->set_empty_group_action(&handler, std::move(data));
+
+  auto pkt = get_pkt(64);
+
+  Field &key = pkt.get_phv()->get_field(testHeader1, 0);
+  Field &output = pkt.get_phv()->get_field(testHeader1, 1);
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            action_profile.create_group(&grp));
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            add_member(666u, &mbr));
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            action_profile.add_member_to_group(mbr, grp));
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            add_entry_ws("\x0a\xba", grp, &handle));
+
+  key.set("0xaba");
+  output.set(0);
+
+  // A populated group must retain normal behavior.
+  ASSERT_EQ(&node_action, table->apply_action(&pkt));
+  ASSERT_EQ(0u, output.get_uint());
+
+  // Empty the group after installing the entry.
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            action_profile.remove_member_from_group(mbr, grp));
+
+  const ControlFlowNode *next_node = nullptr;
+
+  const ActionEntry &entry =
+      table->lookup(pkt, &hit, &lookup_handle, &next_node);
+
+  ASSERT_TRUE(hit);
+  ASSERT_EQ(handle, lookup_handle);
+  ASSERT_EQ(1u, entry.action_fn.get_action_id());
+  ASSERT_EQ(&node_empty, next_node);
+
+  // Verify actual execution and successor selection.
+  ASSERT_EQ(&node_empty, table->apply_action(&pkt));
+  ASSERT_EQ(0x88b6u, output.get_uint());
+
+  // A true miss must not execute the empty-group action.
+  key.set("0xabb");
+  output.set(0x1234u);
+
+  ASSERT_EQ(&node_miss, table->apply_action(&pkt));
+  ASSERT_EQ(0x1234u, output.get_uint());
+  ASSERT_EQ(Packet::INVALID_ENTRY_INDEX, pkt.get_entry_index());
+  // A miss can select a populated default group.
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            action_profile.add_member_to_group(mbr, grp));
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            table->set_default_group(grp));
+
+  ASSERT_EQ(&node_action, table->apply_action(&pkt));
+  ASSERT_EQ(0x1234u, output.get_uint());
+
+  // An empty default group must retain the existing miss behavior.
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            action_profile.remove_member_from_group(mbr, grp));
+
+  ASSERT_EQ(&node_miss, table->apply_action(&pkt));
+  ASSERT_EQ(0x1234u, output.get_uint());
+  ASSERT_EQ(Packet::INVALID_ENTRY_INDEX, pkt.get_entry_index());
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            table->reset_default_entry());
+  // A non-NoAction default action.
+  DummyNode node_default;
+
+  ActionFn default_handler("default_handler", 2, 1);
+
+  default_handler.push_back_primitive(&primitive);
+  default_handler.parameter_push_back_field(testHeader1, 1);
+  default_handler.parameter_push_back_action_data(0);
+
+  table->set_next_node(2, &node_default);
+
+  ActionData default_data;
+  default_data.push_back_action_data(0x9999u);
+
+  table->set_default_default_entry(
+      &default_handler, std::move(default_data), false);
+
+  // A true miss must execute the default action,
+  // not the configured empty-group action.
+  key.set("0xabb");
+  output.set(0);
+
+  ASSERT_EQ(&node_default, table->apply_action(&pkt));
+  ASSERT_EQ(0x9999u, output.get_uint());
+  ASSERT_EQ(Packet::INVALID_ENTRY_INDEX, pkt.get_entry_index());
+}
+
 TEST_F(TableIndirectWS, CustomGroupSelection) {
   using GroupSelectionIface = ActionProfile::GroupSelectionIface;
   using hash_t = ActionProfile::hash_t;
