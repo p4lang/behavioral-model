@@ -1231,7 +1231,7 @@ class RuntimeAPI(cmd.Cmd):
 
     @handle_bad_input
     def do_table_modify(self, line):
-        "Modify entry in a match table: table_modify <action name> <entry handle> [action parameters]"
+        "Modify entry in a match table: table_modify <table name> <action name> <entry handle> [action parameters]"
         args = line.split()
 
         self.at_least_n_args(args, 3)
@@ -1467,7 +1467,7 @@ class RuntimeAPI(cmd.Cmd):
 
     @handle_bad_input
     def do_table_indirect_add_with_group(self, line):
-        "table_indirect_add_with_group <table name> <match fields> => <group handle> [priority]"
+        "Add entry to an indirect match table: table_indirect_add_with_group <table name> <match fields> => <group handle> [priority]"
 
         table_name, match_key, handle, options = self.indirect_add_common(
             line, ws=True)
@@ -1537,7 +1537,7 @@ class RuntimeAPI(cmd.Cmd):
 
     @handle_bad_input
     def do_table_indirect_set_default_with_group(self, line):
-        "table_indirect_set_default_with_group <table name> <group handle>"
+       "Set default group for indirect match table: table_indirect_set_default_with_group <table name> <group handle>"
 
         table_name, handle = self.indirect_set_default_common(line, ws=True)
 
