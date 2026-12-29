@@ -528,6 +528,7 @@ ActionProfile::reset_state() {
   WriteLock lock = lock_write();
   index_ref_count = IndirectIndexRefCount();
   mbr_handles.clear();
+  grp_handles.clear();
   action_entries.clear();
   num_members = 0;
   num_groups = 0;
