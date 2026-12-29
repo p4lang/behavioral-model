@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 
+#include "counter_meter_checks.h"
 #include "packet_collector.h"
 #include "pna_nic.h"
 
@@ -53,6 +54,18 @@ class PNA_ProgramTest : public ::testing::Test {
 
   void send(bm::port_t port, const std::string &pkt) {
     ASSERT_EQ(0, nic.receive(port, pkt.data(), static_cast<int>(pkt.size())));
+  }
+
+  // Sends a packet through pna-counter-meter.p4 and returns its color, -1 on
+  // error.
+  int color(char dst_last_byte) {
+    const std::string pkt = ethernet(dst_last_byte);
+    bm::port_t port;
+    std::string data;
+    if (nic.receive(0, pkt.data(), static_cast<int>(pkt.size())) != 0 ||
+        !out.pop(&port, &data) || data.size() != pkt.size())
+      return -1;
+    return data[11];
   }
 
   // declared before the NIC, so that it outlives the NIC threads
@@ -231,38 +244,7 @@ TEST_F(PNA_ProgramTest, CounterAndMeterRuntime) {
   EXPECT_EQ(14u, bytes);
   EXPECT_EQ(1u, packets);
 
-  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS,
-            nic.write_counters(0, c, 1, 100, 10));
-  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS,
-            nic.read_counters(0, c, 1, &bytes, &packets));
-  EXPECT_EQ(100u, bytes);
-  EXPECT_EQ(10u, packets);
-
-  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS, nic.reset_counters(0, c));
-  ASSERT_EQ(Counter::CounterErrorCode::SUCCESS,
-            nic.read_counters(0, c, 1, &bytes, &packets));
-  EXPECT_EQ(0u, bytes);
-  EXPECT_EQ(0u, packets);
-
-  // meter_array_set_rates() sets the rates of every meter
-  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
-            nic.meter_array_set_rates(0, m, rates));
-  read_rates.clear();
-  ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
-            nic.meter_get_rates(0, m, 3, &read_rates));
-  EXPECT_EQ(2u, read_rates.size());
-
-  // wrong indexes and names, including a counter used as a meter and back
-  EXPECT_EQ(Counter::CounterErrorCode::INVALID_INDEX,
-            nic.read_counters(0, c, 4, &bytes, &packets));
-  EXPECT_EQ(Counter::CounterErrorCode::INVALID_COUNTER_NAME,
-            nic.read_counters(0, "MainControlImpl.x", 0, &bytes, &packets));
-  EXPECT_EQ(Counter::CounterErrorCode::INVALID_COUNTER_NAME,
-            nic.read_counters(0, m, 0, &bytes, &packets));
-  EXPECT_EQ(Meter::MeterErrorCode::INVALID_INDEX,
-            nic.meter_set_rates(0, m, 4, rates));
-  EXPECT_EQ(Meter::MeterErrorCode::INVALID_METER_NAME,
-            nic.meter_set_rates(0, c, 0, rates));
+  check_counters_and_meters(&nic, "MainControlImpl");
 }
 
 // reset_state() resets the Counter and Meter extern instances too.
@@ -314,17 +296,6 @@ TEST_F(PNA_ProgramTest, MeterResetRates) {
       Meter::rate_config_t::make(1e-9, 1),
       Meter::rate_config_t::make(1e-9, 1)};
 
-  // sends a packet to the meter at index and returns the color, -1 on error
-  auto color = [this](char index) -> int {
-    const std::string pkt = ethernet(index);
-    bm::port_t port;
-    std::string data;
-    if (nic.receive(0, pkt.data(), static_cast<int>(pkt.size())) != 0 ||
-        !out.pop(&port, &data) || data.size() != pkt.size())
-      return -1;
-    return data[11];
-  };
-
   // the first packet takes the only token of the meter
   for (char index : {1, 2}) {
     ASSERT_EQ(Meter::MeterErrorCode::SUCCESS,
@@ -346,11 +317,22 @@ TEST_F(PNA_ProgramTest, MeterResetRates) {
             nic.meter_get_rates(0, m, 2, &read_rates));
   EXPECT_EQ(2u, read_rates.size());
   EXPECT_EQ(0, color(2));  // still RED
+}
 
-  EXPECT_EQ(Meter::MeterErrorCode::INVALID_INDEX,
-            nic.meter_reset_rates(0, m, 4));
-  EXPECT_EQ(Meter::MeterErrorCode::INVALID_METER_NAME,
-            nic.meter_reset_rates(0, "MainControlImpl.c", 0));
+// The control plane sets the rates of all the entries of table direct.
+TEST_F(PNA_ProgramTest, DirectMeter) {
+  using bm::Meter;
+  ASSERT_NO_FATAL_FAILURE(start("pna-counter-meter.json"));
+  static constexpr int kRed = 0, kGreen = 1, kYellow = 2;
+  // a committed burst of 1 packet and a peak burst of 2, without refill
+  ASSERT_EQ(Meter::SUCCESS,
+            nic.meter_array_set_rates(0, "MainControlImpl.direct_m",
+                                      {{1e-9, 1}, {1e-9, 2}}));
+  for (char dst : {0, 3}) {
+    EXPECT_EQ(kGreen, color(dst));
+    EXPECT_EQ(kYellow, color(dst));
+    EXPECT_EQ(kRed, color(dst));
+  }
 }
 
 // The control plane changes the rates of a meter while a packet thread runs it.

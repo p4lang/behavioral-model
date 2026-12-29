@@ -19,8 +19,6 @@
 #include <string>
 
 #include "pna_nic.h"
-#include "externs/pna_counter.h"
-#include "externs/pna_meter.h"
 
 extern int import_primitives();
 extern int import_counters();
@@ -37,7 +35,7 @@ packet_id_t PnaNic::packet_id = 0;
 
 
 PnaNic::PnaNic(bool enable_swap)
-  : Switch(enable_swap),
+  : PortableSwitch(enable_swap),
     input_buffer(1024),
     output_buffer(128),
     // cannot use std::bind because of a clang bug
@@ -146,97 +144,6 @@ PnaNic::get_time_since_epoch_us() const {
 void
 PnaNic::set_transmit_fn(TransmitFn fn) {
   my_transmit_fn = std::move(fn);
-}
-
-Counter::CounterErrorCode
-PnaNic::read_counters(cxt_id_t cxt_id,
-                      const std::string &counter_name,
-                      size_t index,
-                      MatchTableAbstract::counter_value_t *bytes,
-                      MatchTableAbstract::counter_value_t *packets) {
-  auto ex = get_context(cxt_id)->get_extern_instance(counter_name);
-  auto *counter = dynamic_cast<PNA_Counter *>(ex.get());
-  if (!counter) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-  if (index >= counter->size())
-    return Counter::CounterErrorCode::INVALID_INDEX;
-  counter->get_counter(index).query_counter(bytes, packets);
-  return Counter::CounterErrorCode::SUCCESS;
-}
-
-Counter::CounterErrorCode
-PnaNic::write_counters(cxt_id_t cxt_id,
-                       const std::string &counter_name,
-                       size_t index,
-                       MatchTableAbstract::counter_value_t bytes,
-                       MatchTableAbstract::counter_value_t packets) {
-  auto ex = get_context(cxt_id)->get_extern_instance(counter_name);
-  auto *counter = dynamic_cast<PNA_Counter *>(ex.get());
-  if (!counter) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-  if (index >= counter->size())
-    return Counter::CounterErrorCode::INVALID_INDEX;
-  counter->get_counter(index).write_counter(bytes, packets);
-  return Counter::CounterErrorCode::SUCCESS;
-}
-
-Counter::CounterErrorCode
-PnaNic::reset_counters(cxt_id_t cxt_id,
-                       const std::string &counter_name) {
-  auto ex = get_context(cxt_id)->get_extern_instance(counter_name);
-  auto *counter = dynamic_cast<PNA_Counter *>(ex.get());
-  if (!counter) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-  return counter->reset_counters();
-}
-
-PnaNic::MeterErrorCode
-PnaNic::meter_array_set_rates(
-    cxt_id_t cxt_id, const std::string &meter_name,
-    const std::vector<Meter::rate_config_t> &configs) {
-  auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
-  auto *meter = dynamic_cast<PNA_Meter *>(ex.get());
-  if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
-  // A packet thread holds this lock while it runs Meter.execute()
-  auto lock = meter->_unique_lock();
-  return meter->set_rates(configs);
-}
-
-PnaNic::MeterErrorCode
-PnaNic::meter_set_rates(cxt_id_t cxt_id,
-                        const std::string &meter_name, size_t idx,
-                        const std::vector<Meter::rate_config_t> &configs) {
-  auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
-  auto *meter = dynamic_cast<PNA_Meter *>(ex.get());
-  if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
-  if (idx >= meter->size())
-    return Meter::MeterErrorCode::INVALID_INDEX;
-  // A packet thread holds this lock while it runs Meter.execute()
-  auto lock = meter->_unique_lock();
-  return meter->get_meter(idx).set_rates(configs);
-}
-
-PnaNic::MeterErrorCode
-PnaNic::meter_get_rates(cxt_id_t cxt_id,
-                        const std::string &meter_name, size_t idx,
-                        std::vector<Meter::rate_config_t> *configs) {
-  auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
-  auto *meter = dynamic_cast<PNA_Meter *>(ex.get());
-  if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
-  if (idx >= meter->size())
-    return Meter::MeterErrorCode::INVALID_INDEX;
-  *configs = meter->get_meter(idx).get_rates();
-  return Meter::MeterErrorCode::SUCCESS;
-}
-
-PnaNic::MeterErrorCode
-PnaNic::meter_reset_rates(cxt_id_t cxt_id,
-                          const std::string &meter_name, size_t idx) {
-  auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
-  auto *meter = dynamic_cast<PNA_Meter *>(ex.get());
-  if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
-  if (idx >= meter->size())
-    return Meter::MeterErrorCode::INVALID_INDEX;
-  // A packet thread holds this lock while it runs Meter.execute()
-  auto lock = meter->_unique_lock();
-  return meter->get_meter(idx).reset_rates();
 }
 
 void

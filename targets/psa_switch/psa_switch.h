@@ -26,6 +26,7 @@
 #include <vector>
 #include <functional>
 
+#include "../portable_common/portable_switch.h"
 #include "externs/psa_counter.h"
 #include "externs/psa_meter.h"
 #include "externs/psa_random.h"
@@ -53,7 +54,7 @@ namespace bm {
 
 namespace psa {
 
-class PsaSwitch : public Switch {
+class PsaSwitch : public PortableSwitch<PSA_Counter, PSA_Meter> {
  public:
   using mirror_id_t = int;
 
@@ -117,91 +118,6 @@ class PsaSwitch : public Switch {
   }
 
   void set_transmit_fn(TransmitFn fn);
-
-  // overriden interfaces
-  // The object returned by get_extern_instance() holds the lock of the context,
-  // so that reset_state() cannot run in the middle of these calls.
-  Counter::CounterErrorCode
-  read_counters(cxt_id_t cxt_id,
-                const std::string &counter_name,
-                size_t index,
-                MatchTableAbstract::counter_value_t *bytes,
-                MatchTableAbstract::counter_value_t *packets) override {
-    auto ex = get_context(cxt_id)->get_extern_instance(counter_name);
-    auto *counter = static_cast<PSA_Counter*>(ex.get());
-    if (!counter) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-    if (index >= counter->size())
-      return Counter::CounterErrorCode::INVALID_INDEX;
-    counter->get_counter(index).query_counter(bytes, packets);
-    return Counter::CounterErrorCode::SUCCESS;
-  }
-
-  Counter::CounterErrorCode
-  write_counters(cxt_id_t cxt_id,
-                 const std::string &counter_name,
-                 size_t index,
-                 MatchTableAbstract::counter_value_t bytes,
-                 MatchTableAbstract::counter_value_t packets) override {
-    auto ex = get_context(cxt_id)->get_extern_instance(counter_name);
-    auto *counter = static_cast<PSA_Counter*>(ex.get());
-    if (!counter) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-    if (index >= counter->size())
-      return Counter::CounterErrorCode::INVALID_INDEX;
-    counter->get_counter(index).write_counter(bytes, packets);
-    return Counter::CounterErrorCode::SUCCESS;
-  }
-
-  Counter::CounterErrorCode
-  reset_counters(cxt_id_t cxt_id,
-                 const std::string &counter_name) override {
-    auto ex = get_context(cxt_id)->get_extern_instance(counter_name);
-    auto *counter = static_cast<PSA_Counter*>(ex.get());
-    if (!counter) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-    return counter->reset_counters();
-  }
-
-  MeterErrorCode
-  meter_array_set_rates(
-      cxt_id_t cxt_id, const std::string &meter_name,
-      const std::vector<Meter::rate_config_t> &configs) override {
-    auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
-    auto *meter = static_cast<PSA_Meter*>(ex.get());
-    if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
-    // A packet thread holds this lock while it runs Meter.execute()
-    auto lock = meter->_unique_lock();
-    meter->set_rates(configs);
-    return Meter::MeterErrorCode::SUCCESS;
-  }
-
-  MeterErrorCode
-  meter_set_rates(cxt_id_t cxt_id,
-                  const std::string &meter_name, size_t idx,
-                  const std::vector<Meter::rate_config_t> &configs) override {
-    auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
-    auto *meter = static_cast<PSA_Meter*>(ex.get());
-    if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
-    if (idx >= meter->size())
-      return Meter::MeterErrorCode::INVALID_INDEX;
-    // A packet thread holds this lock while it runs Meter.execute()
-    auto lock = meter->_unique_lock();
-    meter->get_meter(idx).set_rates(configs);
-    return Meter::MeterErrorCode::SUCCESS;
-  }
-
-  MeterErrorCode
-  meter_get_rates(cxt_id_t cxt_id,
-                  const std::string &meter_name, size_t idx,
-                  std::vector<Meter::rate_config_t> *configs) override {
-    auto ex = get_context(cxt_id)->get_extern_instance(meter_name);
-    auto *meter = static_cast<PSA_Meter*>(ex.get());
-    if (!meter) return Meter::MeterErrorCode::INVALID_METER_NAME;
-    if (idx >= meter->size())
-      return Meter::MeterErrorCode::INVALID_INDEX;
-    auto conf_vec = meter->get_meter(idx).get_rates();
-    for (auto conf : conf_vec)
-        configs->push_back(conf);
-    return Meter::MeterErrorCode::SUCCESS;
-  }
 
   // TODO(derek): override RuntimeInterface methods not yet supported
   //              by psa_switch and log an error msg / return error code

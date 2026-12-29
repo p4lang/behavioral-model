@@ -22,7 +22,7 @@ test_meter_counter_bounds \
 test_meter_color_aware \
 test_resubmit \
 test_register_bounds \
-test_reset_state
+test_counter_meter
 
 check_PROGRAMS = $(TESTS) test_all
 
@@ -33,7 +33,7 @@ test_meter_counter_bounds_SOURCES = $(common_source) test_meter_counter_bounds.c
 test_meter_color_aware_SOURCES = $(common_source) test_meter_color_aware.cpp
 test_resubmit_SOURCES = $(common_source) test_resubmit.cpp
 test_register_bounds_SOURCES = $(common_source) test_register_bounds.cpp
-test_reset_state_SOURCES = $(common_source) test_reset_state.cpp
+test_counter_meter_SOURCES = $(common_source) test_counter_meter.cpp
 
 test_all_SOURCES = $(common_source) \
 test_internet_checksum.cpp \
@@ -42,7 +42,7 @@ test_meter_counter_bounds.cpp \
 test_meter_color_aware.cpp \
 test_resubmit.cpp \
 test_register_bounds.cpp \
-test_reset_state.cpp
+test_counter_meter.cpp
 
 EXTRA_DIST = \
 testdata/psa-resubmit-port.p4 \

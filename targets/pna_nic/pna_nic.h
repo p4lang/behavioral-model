@@ -22,10 +22,13 @@
 
 #include <memory>
 #include <chrono>
-#include <string>
 #include <thread>
 #include <vector>
 #include <functional>
+
+#include "../portable_common/portable_switch.h"
+#include "externs/pna_counter.h"
+#include "externs/pna_meter.h"
 
 using ts_res = std::chrono::microseconds;
 using std::chrono::duration_cast;
@@ -35,7 +38,7 @@ namespace bm {
 
 namespace pna {
 
-class PnaNic : public Switch {
+class PnaNic : public PortableSwitch<PNA_Counter, PNA_Meter> {
  public:
 
   using TransmitFn = std::function<void(port_t, packet_id_t,
@@ -73,45 +76,6 @@ class PnaNic : public Switch {
   }
 
   void set_transmit_fn(TransmitFn fn);
-
-  // the Counter and Meter of pna.p4 are extern instances, not counter or
-  // meter arrays of the core: route the runtime calls to them
-  Counter::CounterErrorCode
-  read_counters(cxt_id_t cxt_id,
-                const std::string &counter_name,
-                size_t index,
-                MatchTableAbstract::counter_value_t *bytes,
-                MatchTableAbstract::counter_value_t *packets) override;
-
-  Counter::CounterErrorCode
-  write_counters(cxt_id_t cxt_id,
-                 const std::string &counter_name,
-                 size_t index,
-                 MatchTableAbstract::counter_value_t bytes,
-                 MatchTableAbstract::counter_value_t packets) override;
-
-  Counter::CounterErrorCode
-  reset_counters(cxt_id_t cxt_id,
-                 const std::string &counter_name) override;
-
-  MeterErrorCode
-  meter_array_set_rates(
-      cxt_id_t cxt_id, const std::string &meter_name,
-      const std::vector<Meter::rate_config_t> &configs) override;
-
-  MeterErrorCode
-  meter_set_rates(cxt_id_t cxt_id,
-                  const std::string &meter_name, size_t idx,
-                  const std::vector<Meter::rate_config_t> &configs) override;
-
-  MeterErrorCode
-  meter_get_rates(cxt_id_t cxt_id,
-                  const std::string &meter_name, size_t idx,
-                  std::vector<Meter::rate_config_t> *configs) override;
-
-  MeterErrorCode
-  meter_reset_rates(cxt_id_t cxt_id,
-                    const std::string &meter_name, size_t idx) override;
 
  private:
   static packet_id_t packet_id;

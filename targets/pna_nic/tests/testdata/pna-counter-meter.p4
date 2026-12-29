@@ -8,6 +8,10 @@
 // address. Writes the color into the low byte of the Ethernet source address
 // (PNA_MeterColor_t: RED 0, GREEN 1, YELLOW 2). Every packet is sent to
 // port 1.
+//
+// The two entries of table direct, for the destination addresses
+// 00:11:22:33:44:00 and 00:11:22:33:44:03, then execute direct_m and overwrite
+// the color.
 
 #include <core.p4>
 #include <bmv2/pna.p4>
@@ -40,12 +44,9 @@ control MainControlImpl(inout headers_t hdr,
                         inout pna_main_output_metadata_t ostd) {
     Counter<bit<32>, bit<72>>(4, PNA_CounterType_t.PACKETS_AND_BYTES) c;
     Meter<bit<72>>(4, PNA_MeterType_t.PACKETS) m;
+    DirectMeter(PNA_MeterType_t.PACKETS) direct_m;
 
-    apply {
-        bit<72> index = hdr.ethernet.src_addr[47:40] ++ (bit<56>) 0 ++
-                        hdr.ethernet.dst_addr[7:0];
-        c.count(index);
-        PNA_MeterColor_t color = m.execute(index);
+    action set_color(PNA_MeterColor_t color) {
         if (color == PNA_MeterColor_t.RED) {
             hdr.ethernet.src_addr[7:0] = 0;
         } else if (color == PNA_MeterColor_t.GREEN) {
@@ -53,6 +54,29 @@ control MainControlImpl(inout headers_t hdr,
         } else {
             hdr.ethernet.src_addr[7:0] = 2;
         }
+    }
+
+    action meter_direct() {
+        set_color(direct_m.execute());
+    }
+
+    table direct {
+        key = { hdr.ethernet.dst_addr: exact; }
+        actions = { meter_direct; NoAction; }
+        const default_action = NoAction();
+        const entries = {
+            0x001122334400: meter_direct();
+            0x001122334403: meter_direct();
+        }
+        pna_direct_meter = direct_m;
+    }
+
+    apply {
+        bit<72> index = hdr.ethernet.src_addr[47:40] ++ (bit<56>) 0 ++
+                        hdr.ethernet.dst_addr[7:0];
+        c.count(index);
+        set_color(m.execute(index));
+        direct.apply();
         send_to_port((PortId_t) 1);
     }
 }

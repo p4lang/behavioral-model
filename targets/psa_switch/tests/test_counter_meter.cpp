@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "counter_meter_checks.h"
 #include "packet_collector.h"
 #include "psa_switch.h"
 
@@ -18,13 +19,13 @@ namespace fs = std::filesystem;
 // psa-counter-meter.p4 counts and meters each packet at the index in the last
 // byte of the destination address, and writes the color into the last byte of
 // the source address.
-class PSA_ResetStateTest : public ::testing::Test {
+class PSA_CounterMeterTest : public ::testing::Test {
  protected:
   void SetUp() override {
     fs::path json_path = fs::path(TESTDATADIR) / "psa-counter-meter.json";
     ASSERT_EQ(0, sw.init_objects(json_path.string(), 0,
                                  bm::TransportIface::make_dummy()));
-    sw.set_dev_mgr_packet_in(0, "inproc://psa_reset_state_test", nullptr);
+    sw.set_dev_mgr_packet_in(0, "inproc://psa_counter_meter_test", nullptr);
     sw.set_transmit_fn([this](bm::port_t port, bm::packet_id_t,
                               const char *buffer, int len) {
       out.push(port, buffer, len);
@@ -52,7 +53,7 @@ class PSA_ResetStateTest : public ::testing::Test {
 };
 
 // reset_state() resets the Counter and Meter extern instances.
-TEST_F(PSA_ResetStateTest, CounterAndMeter) {
+TEST_F(PSA_CounterMeterTest, ResetState) {
   using bm::Counter;
   using bm::Meter;
   static constexpr int kRed = 0, kGreen = 1;
@@ -88,4 +89,25 @@ TEST_F(PSA_ResetStateTest, CounterAndMeter) {
   // PSA v1.2 section 7.8: a meter without rates returns GREEN
   EXPECT_EQ(kGreen, color(1));
   EXPECT_EQ(kGreen, color(1));
+}
+
+// The runtime calls reach the Counter, the Meter and the DirectMeter, and return
+// the errors.
+TEST_F(PSA_CounterMeterTest, Runtime) {
+  check_counters_and_meters(&sw, "cIngress");
+}
+
+// The control plane sets the rates of all the entries of table direct.
+TEST_F(PSA_CounterMeterTest, DirectMeter) {
+  using bm::Meter;
+  static constexpr int kRed = 0, kGreen = 1, kYellow = 2;
+  // a committed burst of 1 packet and a peak burst of 2, without refill
+  ASSERT_EQ(Meter::SUCCESS,
+            sw.meter_array_set_rates(0, "cIngress.direct_m",
+                                     {{1e-9, 1}, {1e-9, 2}}));
+  for (char dst : {0, 3}) {
+    EXPECT_EQ(kGreen, color(dst));
+    EXPECT_EQ(kYellow, color(dst));
+    EXPECT_EQ(kRed, color(dst));
+  }
 }
