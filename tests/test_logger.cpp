@@ -4,6 +4,7 @@
 
 #include <bm/bm_sim/logger.h>
 #include <bm/bm_sim/options_parse.h>
+#include <bm/bm_sim/source_info.h>
 #include <gtest/gtest.h>
 #include <unistd.h>
 
@@ -77,6 +78,90 @@ TEST(Logger, LogLevel) {
   EXPECT_EQ("", logged_levels(LogLevel::EMERG));
   EXPECT_EQ("", logged_levels(LogLevel::OFF));
 }
+
+#if defined(BM_LOG_DEBUG_ON) && defined(BM_LOG_TRACE_ON)
+
+namespace {
+
+// Has the methods that the BMLOG_*_PKT macros call
+struct TestPacket {
+  std::string get_unique_id() const {
+    id_calls++;
+    return "7.1";
+  }
+  int get_context() const { return 2; }
+
+  mutable int id_calls{0};
+};
+
+}  // namespace
+
+class LoggerMacrosTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    Logger::set_logger_ostream(os);
+    Logger::get()->set_pattern("%L %v");
+  }
+
+  void TearDown() override { Logger::unset_logger(); }
+
+  // Logs with each macro, and returns the output
+  std::string log_all(Logger::LogLevel level) {
+    const bm::SourceInfo source_info("prog.p4", 12, 3, "x = 1");
+    const bm::SourceInfo *no_source_info = nullptr;
+    auto arg = [this]() { return ++arg_calls; };
+    Logger::set_log_level(level);
+    BMLOG_DEBUG("debug {}", arg());
+    BMLOG_DEBUG_PKT(pkt, "debug pkt {}", arg());
+    BMLOG_TRACE("trace {}", arg());
+    BMLOG_TRACE_PKT(pkt, "trace pkt {}", arg());
+    BMLOG_TRACE_SI_PKT(pkt, (&source_info), "trace si {}", arg());
+    BMLOG_TRACE_SI_PKT(pkt, no_source_info, "trace si {}", arg());
+    return os.str();
+  }
+
+  std::ostringstream os;
+  TestPacket pkt;
+  int arg_calls{0};
+};
+
+TEST_F(LoggerMacrosTest, Trace) {
+  EXPECT_EQ("D debug 1\n"
+            "D [7.1] [cxt 2] debug pkt 2\n"
+            "T trace 3\n"
+            "T [7.1] [cxt 2] trace pkt 4\n"
+            "T [7.1] [cxt 2] prog.p4(12) trace si 5\n"
+            "T [7.1] [cxt 2] trace si 6\n",
+            log_all(Logger::LogLevel::TRACE));
+  EXPECT_EQ(6, arg_calls);
+  EXPECT_EQ(4, pkt.id_calls);
+}
+
+// The arguments of messages below the log level are not evaluated
+TEST_F(LoggerMacrosTest, Debug) {
+  EXPECT_EQ("D debug 1\n"
+            "D [7.1] [cxt 2] debug pkt 2\n",
+            log_all(Logger::LogLevel::DEBUG));
+  EXPECT_EQ(2, arg_calls);
+  EXPECT_EQ(1, pkt.id_calls);
+}
+
+TEST_F(LoggerMacrosTest, Info) {
+  EXPECT_EQ("", log_all(Logger::LogLevel::INFO));
+  EXPECT_EQ(0, arg_calls);
+  EXPECT_EQ(0, pkt.id_calls);
+}
+
+// The backtrace of spdlog also has the messages below the log level
+TEST_F(LoggerMacrosTest, Backtrace) {
+  Logger::get()->enable_backtrace(6);
+  EXPECT_EQ("", log_all(Logger::LogLevel::INFO));
+  Logger::get()->dump_backtrace();
+  EXPECT_NE(std::string::npos, os.str().find("D debug 1\n"));
+  EXPECT_NE(std::string::npos, os.str().find("T trace 3\n"));
+}
+
+#endif  // BM_LOG_DEBUG_ON && BM_LOG_TRACE_ON
 
 class LoggerFileTest : public ::testing::Test {
  protected:
