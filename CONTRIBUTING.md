@@ -37,6 +37,11 @@ You can run the following helper script to check code-style locally:
 
 	./tools/check_style.sh
 
+Python code is checked with [Ruff](https://docs.astral.sh/ruff/). To run the same
+check locally, install [uv](https://docs.astral.sh/uv/) and run:
+
+	uv run ruff check
+
 ### Building locally
 
 We recommend that you build with a recent C++ compiler and with `-Werror` since
