@@ -60,11 +60,11 @@ Meter::color_t
 Meter::execute(const Packet &pkt, color_t pre_color, clock::time_point now) {
   color_t packet_color = 0;
 
+  auto lock = unique_lock();
+
   if (!configured) return packet_color;
 
   int64_t micros_since_init = duration_cast<ticks>(now - time_init).count();
-
-  auto lock = unique_lock();
 
   /* I tried to make this as accurate as I could. Everything is computed
      compared to a single time point (init). I do not use the interval since
