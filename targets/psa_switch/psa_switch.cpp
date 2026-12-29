@@ -478,6 +478,10 @@ PsaSwitch::ingress_thread() {
       BMLOG_DEBUG_PKT(*packet, "Resubmitting packet");
 
       packet->restore_buffer_state(packet_in_state);
+      // the headers from this pass must not be visible in the next one (PSA
+      // spec, section 6.1.2)
+      phv->reset();
+      phv->reset_header_stacks();
       phv->reset_metadata();
       // reset_metadata() clears ingress_port, but a resubmitted packet keeps
       // the ingress_port of the original packet (PSA spec, section 6.1)
