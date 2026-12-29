@@ -1231,7 +1231,7 @@ class RuntimeAPI(cmd.Cmd):
 
     @handle_bad_input
     def do_table_modify(self, line):
-        "Add entry to a match table: table_modify <table name> <action name> <entry handle> [action parameters]"
+        "Modify entry in a match table: table_modify <table name> <action name> <entry handle> [action parameters]"
         args = line.split()
 
         self.at_least_n_args(args, 3)
@@ -1467,7 +1467,7 @@ class RuntimeAPI(cmd.Cmd):
 
     @handle_bad_input
     def do_table_indirect_add_with_group(self, line):
-        "Add entry to an indirect match table: table_indirect_add <table name> <match fields> => <group handle> [priority]"
+        "Add entry to an indirect match table: table_indirect_add_with_group <table name> <match fields> => <group handle> [priority]"
 
         table_name, match_key, handle, options = self.indirect_add_common(
             line, ws=True)
@@ -1537,7 +1537,7 @@ class RuntimeAPI(cmd.Cmd):
 
     @handle_bad_input
     def do_table_indirect_set_default_with_group(self, line):
-        "Set default group for indirect match table: table_indirect_set_default <table name> <group handle>"
+        "Set default group for indirect match table: table_indirect_set_default_with_group <table name> <group handle>"
 
         table_name, handle = self.indirect_set_default_common(line, ws=True)
 
@@ -1564,7 +1564,7 @@ class RuntimeAPI(cmd.Cmd):
 
     @handle_bad_input
     def do_act_prof_create_group(self, line):
-        "Add a group to an action pofile: act_prof_create_group <action profile name>"
+        "Add a group to an action profile: act_prof_create_group <action profile name>"
         args = line.split()
 
         self.exactly_n_args(args, 1)
@@ -1824,7 +1824,7 @@ class RuntimeAPI(cmd.Cmd):
 
     @handle_bad_input_mc
     def do_mc_node_dissociate(self, line):
-        "Dissociate node from multicast group: mc_node_associate <group handle> <node handle>"
+        "Dissociate node from multicast group: mc_node_dissociate <group handle> <node handle>"
         self.check_has_pre()
         args = line.split()
         self.exactly_n_args(args, 2)
@@ -2294,7 +2294,7 @@ class RuntimeAPI(cmd.Cmd):
 
     @handle_bad_input
     def do_act_prof_dump_group(self, line):
-        "Display some information about a group: table_dump_group <action profile name> <group handle>"
+        "Display some information about a group: act_prof_dump_group <action profile name> <group handle>"
         args = line.split()
         self.exactly_n_args(args, 2)
 
