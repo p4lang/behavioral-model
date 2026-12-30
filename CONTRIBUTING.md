@@ -44,3 +44,17 @@ our CI tests use this flag. In order to build with the same flags as the CI
 tester, please run `configure` with the following flags:
 
     ./configure --with-pdfixed --with-pi --with-stress-tests --enable-debugger --enable-Werror
+
+### Python CLI regression tests
+
+For a CLI bug, check whether a static analysis rule enabled in CI reports
+the error on the code before the fix. If the only failure is an undefined
+name already caught by that rule, a dedicated test adds little coverage.
+
+Keep tests that check what a command does. For example, a linter cannot
+tell whether `mc_dump` prints the right ports for a link aggregation group.
+To cover a command, add input and expected output to the
+[CLI fixtures](targets/simple_switch/tests/CLI_tests/testdata). The
+[test runner](targets/simple_switch/tests/CLI_tests/run_one_test.py.in)
+compares each command's output with the text between consecutive `????`
+lines in the corresponding `.out` file.
