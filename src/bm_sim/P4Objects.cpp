@@ -36,7 +36,7 @@ using std::string;
 namespace {
 
 constexpr int required_major_version = 2;
-constexpr int max_minor_version = 24;
+constexpr int max_minor_version = 26;
 // not needed for now
 // constexpr int min_minor_version = 0;
 
@@ -1507,8 +1507,30 @@ ActionData parse_action_data(const ActionFn *action,
         cfg_action_data);
   }
   ActionData adata;
-  for (const auto &d : cfg_action_data)
-    adata.push_back_action_data(Data(d.asString()));
+  for (const auto &d : cfg_action_data) {
+    if (!d.isString()) {
+      throw json_exception(
+          "Action argument must be a hexadecimal string", d);
+    }
+
+    const auto hex = d.asString();
+    size_t pos = 0;
+
+    if (!hex.empty() && hex[0] == '-')
+      ++pos;
+
+    if (hex.compare(pos, 2, "0x") == 0)
+      pos += 2;
+
+    if (pos == hex.size() ||
+        hex.find_first_not_of("0123456789abcdefABCDEF", pos)
+            != std::string::npos) {
+      throw json_exception("Invalid hexadecimal action argument", d);
+    }
+
+    adata.push_back_action_data(Data(hex));
+  }
+
   return adata;
 }
 
@@ -1982,6 +2004,48 @@ P4Objects::init_pipelines(const Json::Value &cfg_root,
               << "' should have key 'action_data'",
               cfg_default_entry);
         }
+      }
+
+      if (cfg_table.isMember("empty_group_action")) {
+        const auto table_type = cfg_table["type"].asString();
+
+        if (table_type != "indirect_ws") {
+          throw json_exception(
+            "'empty_group_action' requires an indirect_ws table",
+            cfg_table);
+        }
+
+        const auto &cfg_empty = cfg_table["empty_group_action"];
+
+        if (!cfg_empty.isObject() ||
+            !cfg_empty["action_id"].isInt() ||
+            !cfg_empty["action_data"].isArray()) {
+          throw json_exception(
+              "Invalid empty_group_action configuration",
+              cfg_empty);
+        }
+
+        const p4object_id_t action_id = cfg_empty["action_id"].asInt();
+
+        const auto it = actions_map.find(action_id);
+        if (it == actions_map.end()) {
+          throw json_exception(
+            "Unknown empty-group action id",
+            cfg_empty);
+        }
+
+        const ActionFn *action = it->second.get();
+        if (get_action_rt(table_name, action->get_name()) != action) {
+          throw json_exception(
+            "Empty-group action is not an action of this table",
+            cfg_empty);
+        }
+
+        auto action_data = parse_action_data(action, cfg_empty["action_data"]);
+        auto indirect_table = static_cast<MatchTableIndirectWS *>(table);
+
+        indirect_table->set_empty_group_action(
+          action, std::move(action_data));
       }
 
       // for 'simple' tables, it is possible to specify immutable entries

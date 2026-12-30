@@ -16,7 +16,7 @@ on each attribute.
 
 ## Current bmv2 JSON format version
 
-The version described in this document is *2.24*.
+The version described in this document is *2.26*.
 
 The major version number will be increased by the compiler only when
 backward-compatibility of the JSON format is broken. After a major version
@@ -650,6 +650,22 @@ attributes for these objects are:
     control plane is not allowed to modify the action entry (action function +
     action data). Default value is `false`. This attribute is ignored if the
     `action_data` attribute it missing.  See Note 2 below.
+ - `empty_group_action`: an optional JSON object specifying the action to
+   execute when a matching table entry points to an empty action selector
+   group. It is only supported for tables of type `indirect_ws`. Programs using this property require JSON version 2.26. It has
+   the following attributes:
+   - `action_id`: the id of the action to execute. Required. The action
+     must belong to the table's list of supported actions.
+   - `action_data`: a required JSON array where each entry is the hexstring
+     value for an action argument. The size of the array must match the
+     number of parameters expected by the action. For an action without
+     parameters, the array must be empty.
+
+   Executing this action preserves the table's hit status. Table misses,
+   including misses selecting an empty default group, retain their
+   existing behavior. If `empty_group_action` is omitted, the existing
+   empty-group behavior is preserved.
+
   - `entries`: enables you to optionally specify match-action entries for this
   table. Specifying entries in the JSON makes the table immutable, which means
   the added entries cannot be modified / deleted and that new entries cannot be

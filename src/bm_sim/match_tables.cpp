@@ -689,6 +689,14 @@ MatchTableIndirect::set_action_profile(ActionProfile *action_profile) {
   this->action_profile = action_profile;
 }
 
+void MatchTableIndirect::set_empty_group_action(const ActionFn *action_fn,
+                                                ActionData action_data) {
+  assert(action_fn);
+  assert(action_data.size() == action_fn->get_num_params());
+  empty_group_action = ActionEntry(
+  ActionFnEntry(action_fn, std::move(action_data)), nullptr);
+}
+
 ActionProfile *
 MatchTableIndirect::get_action_profile() const {
   return action_profile;
@@ -712,8 +720,16 @@ MatchTableIndirect::lookup(const Packet &pkt,
 
   const IndirectIndex &index = (*hit) ? *res.value : default_index;
   if (index.is_grp() && action_profile->group_is_empty(index.get_grp())) {
+    if (*hit && empty_group_action.action_fn.get_action_fn()) {
+      *next_node =
+          get_next_node(empty_group_action.action_fn.get_action_id());
+
+      return empty_group_action;
+    }
+
     BMLOG_ERROR_PKT(
-        pkt, "Lookup in table '{}' yielded empty group", get_name());
+      pkt, "Lookup in table '{}' yielded empty group", get_name());
+
     // No action runs. On a hit, take the hit branch if the table has one; in
     // all other cases, take next_node_miss: the miss branch if the table has
     // one, otherwise the node that follows the table when no action runs

@@ -94,6 +94,279 @@ TEST(P4Objects, Empty) {
   ASSERT_EQ(0, objects.init_objects(&is, &factory));
 }
 
+TEST(P4Objects, EmptyGroupAction) {
+  std::istringstream source(JSON_TEST_STRING_2);
+
+  Json::Value cfg;
+  source >> cfg;
+
+  cfg["__meta__"]["version"].append(2);
+  cfg["__meta__"]["version"].append(26);
+
+  auto &table = cfg["pipelines"][0]["tables"][7];
+  ASSERT_EQ("IndirectWS", table["name"].asString());
+
+  table["empty_group_action"]["action_id"] = 1;
+  table["empty_group_action"]["action_data"].append("0x1234");
+
+  // Give each execution path a distinct successor.
+  table["next_tables"]["actionA"] = "ExactOne";
+  table["next_tables"]["actionB"] = "ExactTwo";
+  table["base_default_next"] = "LpmOne";
+
+  std::istringstream is(cfg.toStyledString());
+
+  P4Objects objects;
+  LookupStructureFactory factory;
+
+  ASSERT_EQ(0, objects.init_objects(&is, &factory));
+
+  auto mt = dynamic_cast<MatchTableIndirectWS *>(
+      objects.get_abstract_match_table("IndirectWS"));
+  ASSERT_NE(nullptr, mt);
+
+  auto profile = mt->get_action_profile();
+  ASSERT_NE(nullptr, profile);
+
+  auto action = objects.get_action("IndirectWS", "actionB");
+  ASSERT_NE(nullptr, action);
+
+  auto node_empty = objects.get_control_node("ExactOne");
+  auto node_member = objects.get_control_node("ExactTwo");
+  auto node_miss = objects.get_control_node("LpmOne");
+
+  auto phv_source = PHVSourceIface::make_phv_source();
+  phv_source->set_phv_factory(0, &objects.get_phv_factory());
+
+  auto pkt = Packet::make_new(
+      64, PacketBuffer(128), phv_source.get());
+
+  auto phv = pkt.get_phv();
+  phv->get_header(1).mark_valid();
+  phv->get_header(2).mark_valid();
+
+  auto &key = phv->get_field("header_test.field32");
+  auto &field8 = phv->get_field("header_test.field8");
+  auto &field48 = phv->get_field("header_test.field48");
+
+  ActionProfile::grp_hdl_t grp;
+  ActionProfile::mbr_hdl_t mbr;
+  entry_handle_t handle;
+
+  ActionData data;
+  data.push_back_action_data(0x5au);
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            profile->add_member(action, std::move(data), &mbr));
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            profile->create_group(&grp));
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            profile->add_member_to_group(mbr, grp));
+
+  std::vector<MatchKeyParam> match_key;
+  match_key.emplace_back(
+      MatchKeyParam::Type::EXACT,
+      std::string("\x00\x00\x00\x01", 4));
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            mt->add_entry_ws(match_key, grp, &handle));
+
+  // Populated group.
+  key.set(1);
+  field8.set(0);
+  field48.set(0);
+
+  ASSERT_EQ(node_member, mt->apply_action(&pkt));
+  ASSERT_EQ(0x5au, field8.get_uint());
+  ASSERT_EQ(0u, field48.get_uint());
+
+  // Empty the group after installing the matching entry.
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            profile->remove_member_from_group(mbr, grp));
+
+  bool hit;
+  entry_handle_t lookup_handle;
+  const ControlFlowNode *next_node = nullptr;
+
+  const auto &entry =
+      mt->lookup(pkt, &hit, &lookup_handle, &next_node);
+
+  ASSERT_TRUE(hit);
+  ASSERT_EQ(handle, lookup_handle);
+  ASSERT_NE(nullptr, entry.action_fn.get_action_fn());
+  ASSERT_EQ(1u, entry.action_fn.get_action_id());
+  ASSERT_EQ(node_empty, next_node);
+
+  field8.set(0);
+  field48.set(0);
+
+  ASSERT_EQ(node_empty, mt->apply_action(&pkt));
+  ASSERT_EQ(0x1234u, field48.get_uint());
+  ASSERT_EQ(0u, field8.get_uint());
+
+  // Ordinary miss.
+  key.set(2);
+  field48.set(0);
+
+  ASSERT_EQ(node_miss, mt->apply_action(&pkt));
+  ASSERT_EQ(0u, field48.get_uint());
+  ASSERT_EQ(Packet::INVALID_ENTRY_INDEX, pkt.get_entry_index());
+
+  // Restore the member and configure the default group.
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            profile->add_member_to_group(mbr, grp));
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            mt->set_default_group(grp));
+
+  field8.set(0);
+
+  ASSERT_EQ(node_member, mt->apply_action(&pkt));
+  ASSERT_EQ(0x5au, field8.get_uint());
+  ASSERT_EQ(0u, field48.get_uint());
+
+  // A miss selecting an empty default group.
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            profile->remove_member_from_group(mbr, grp));
+
+  field8.set(0);
+  field48.set(0);
+
+  ASSERT_EQ(node_miss, mt->apply_action(&pkt));
+  ASSERT_EQ(0u, field8.get_uint());
+  ASSERT_EQ(0u, field48.get_uint());
+  ASSERT_EQ(Packet::INVALID_ENTRY_INDEX, pkt.get_entry_index());
+
+  // Restore the group and verify normal matching again.
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            profile->add_member_to_group(mbr, grp));
+
+  key.set(1);
+
+  ASSERT_EQ(node_member, mt->apply_action(&pkt));
+  ASSERT_EQ(0x5au, field8.get_uint());
+  ASSERT_EQ(0u, field48.get_uint());
+
+  // Verify a separately configured default action on a miss.
+  ASSERT_EQ(MatchErrorCode::SUCCESS, mt->reset_default_entry());
+
+  ActionData default_data;
+  default_data.push_back_action_data(0x7fu);
+
+  mt->set_default_default_entry(
+      action, std::move(default_data), false);
+
+  key.set(2);
+  field8.set(0);
+
+  ASSERT_EQ(node_member, mt->apply_action(&pkt));
+  ASSERT_EQ(0x7fu, field8.get_uint());
+  ASSERT_EQ(0u, field48.get_uint());
+}
+
+TEST(P4Objects, InvalidEmptyGroupAction) {
+  std::istringstream source(JSON_TEST_STRING_2);
+
+  Json::Value cfg;
+  source >> cfg;
+
+  auto &table = cfg["pipelines"][0]["tables"][7];
+  ASSERT_EQ("IndirectWS", table["name"].asString());
+
+  Json::Value binding;
+  binding["action_id"] = 1;
+  binding["action_data"].append("0x1234");
+
+  auto expect_invalid = [&](const std::string &expected) {
+    std::istringstream is(cfg.toStyledString());
+    std::stringstream os;
+
+    P4Objects objects(os);
+    LookupStructureFactory factory;
+
+    EXPECT_NE(0, objects.init_objects(&is, &factory));
+    EXPECT_NE(std::string::npos, os.str().find(expected))
+        << os.str();
+  };
+
+  // An integer is not a hexadecimal string.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_data"][0] = 10;
+  expect_invalid("Action argument must be a hexadecimal string");
+
+  // Malformed hexadecimal strings must be rejected.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_data"][0] = "0x12gg";
+  expect_invalid("Invalid hexadecimal action argument");
+
+  // A prefix without any digits is invalid.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_data"][0] = "0x";
+  expect_invalid("Invalid hexadecimal action argument");
+
+  // Unknown action ID.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_id"] = 999;
+  expect_invalid("Unknown empty-group action id");
+
+  // Existing action that does not belong to the table.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_id"] = 2;
+  table["empty_group_action"]["action_data"] =
+      Json::Value(Json::arrayValue);
+  expect_invalid("Empty-group action is not an action of this table");
+
+  // Incorrect number of arguments.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_data"] =
+      Json::Value(Json::arrayValue);
+  expect_invalid("Invalid number of arguments");
+
+  // Missing action_data.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"].removeMember("action_data");
+  expect_invalid("Invalid empty_group_action configuration");
+
+  // Incorrect action_data type.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"]["action_data"] = "0x1234";
+  expect_invalid("Invalid empty_group_action configuration");
+
+  // Missing action_id.
+  table["empty_group_action"] = binding;
+  table["empty_group_action"].removeMember("action_id");
+  expect_invalid("Invalid empty_group_action configuration");
+
+  // Property on an ordinary indirect table.
+  table.removeMember("empty_group_action");
+  cfg["pipelines"][0]["tables"][6]["empty_group_action"] = binding;
+  expect_invalid("'empty_group_action' requires an indirect_ws table");
+}
+
+TEST(P4Objects, ValidEmptyGroupActionArguments) {
+  for (const auto *arg : {"1234", "-0x12", "-12"}) {
+    SCOPED_TRACE(arg);
+
+    std::istringstream source(JSON_TEST_STRING_2);
+    Json::Value cfg;
+    source >> cfg;
+
+    auto &table = cfg["pipelines"][0]["tables"][7];
+
+    table["empty_group_action"]["action_id"] = 1;
+    table["empty_group_action"]["action_data"].append(arg);
+
+    std::istringstream is(cfg.toStyledString());
+
+    P4Objects objects;
+    LookupStructureFactory factory;
+
+    ASSERT_EQ(0, objects.init_objects(&is, &factory));
+  }
+}
+
 TEST(P4Objects, UnknownPrimitive) {
   // NOLINTNEXTLINE(whitespace/line_length)
   std::istringstream is("{\"actions\":[{\"name\":\"_drop\",\"id\":2,\"runtime_data\":[],\"primitives\":[{\"op\":\"bad_primitive\",\"parameters\":[]}]}]}");
