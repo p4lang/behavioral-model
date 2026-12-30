@@ -16,7 +16,7 @@ on each attribute.
 
 ## Current bmv2 JSON format version
 
-The version described in this document is *2.24*.
+The version described in this document is *2.26*.
 
 The major version number will be increased by the compiler only when
 backward-compatibility of the JSON format is broken. After a major version
@@ -652,7 +652,7 @@ attributes for these objects are:
     `action_data` attribute it missing.  See Note 2 below.
  - `empty_group_action`: an optional JSON object specifying the action to
    execute when a matching table entry points to an empty action selector
-   group. It is only supported for tables of type `indirect_ws`. It has
+   group. It is only supported for tables of type `indirect_ws`. Programs using this property require JSON version 2.26. It has
    the following attributes:
    - `action_id`: the id of the action to execute. Required. The action
      must belong to the table's list of supported actions.

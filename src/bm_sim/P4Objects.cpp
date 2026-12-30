@@ -36,7 +36,7 @@ using std::string;
 namespace {
 
 constexpr int required_major_version = 2;
-constexpr int max_minor_version = 24;
+constexpr int max_minor_version = 26;
 // not needed for now
 // constexpr int min_minor_version = 0;
 
@@ -1507,8 +1507,30 @@ ActionData parse_action_data(const ActionFn *action,
         cfg_action_data);
   }
   ActionData adata;
-  for (const auto &d : cfg_action_data)
-    adata.push_back_action_data(Data(d.asString()));
+  for (const auto &d : cfg_action_data) {
+    if (!d.isString()) {
+      throw json_exception(
+          "Action argument must be a hexadecimal string", d);
+    }
+
+    const auto hex = d.asString();
+    size_t pos = 0;
+
+    if (!hex.empty() && hex[0] == '-')
+      ++pos;
+
+    if (hex.compare(pos, 2, "0x") == 0)
+      pos += 2;
+
+    if (pos == hex.size() ||
+        hex.find_first_not_of("0123456789abcdefABCDEF", pos)
+            != std::string::npos) {
+      throw json_exception("Invalid hexadecimal action argument", d);
+    }
+
+    adata.push_back_action_data(Data(hex));
+  }
+
   return adata;
 }
 
