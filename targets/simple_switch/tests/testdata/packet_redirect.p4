@@ -47,6 +47,14 @@ header_type intrinsic_metadata_t {
 metadata intrinsic_metadata_t intrinsic_metadata;
 
 parser start {
+    // Check that ingress clones preserve packet length during re-parsing.
+    return select(standard_metadata.packet_length) {
+        0 : ingress;
+        default : parse_headers;
+    }
+}
+
+parser parse_headers {
     extract(hdrA);
     extract(hdrA2);
     return ingress;
