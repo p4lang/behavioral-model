@@ -40,6 +40,19 @@ root {
     }
   }
   events {
+    table_lookup {
+      table_name: "t_ingress"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "set_port"
+      params: "\002"
+    }
+  }
+  events {
     pipeline_stage {
       stage_name: "ingress"
       stage_kind: CONTROL
@@ -51,6 +64,18 @@ root {
       stage_name: "egress"
       stage_kind: CONTROL
       direction: ENTER
+    }
+  }
+  events {
+    table_lookup {
+      table_name: "t_egress"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "copy_queueing_data"
     }
   }
   events {

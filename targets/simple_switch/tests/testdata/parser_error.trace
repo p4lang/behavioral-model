@@ -39,6 +39,30 @@ root {
     }
   }
   events {
+    table_lookup {
+      table_name: "tbl_act"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "act"
+    }
+  }
+  events {
+    table_lookup {
+      table_name: "tbl_act_3"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "act_3"
+    }
+  }
+  events {
     pipeline_stage {
       stage_name: "ingress"
       stage_kind: CONTROL
@@ -116,6 +140,30 @@ root {
     }
   }
   events {
+    table_lookup {
+      table_name: "tbl_act_0"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "act_0"
+    }
+  }
+  events {
+    table_lookup {
+      table_name: "tbl_act_3"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "act_3"
+    }
+  }
+  events {
     pipeline_stage {
       stage_name: "ingress"
       stage_kind: CONTROL
@@ -190,6 +238,30 @@ root {
       stage_name: "ingress"
       stage_kind: CONTROL
       direction: ENTER
+    }
+  }
+  events {
+    table_lookup {
+      table_name: "tbl_act_1"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "act_1"
+    }
+  }
+  events {
+    table_lookup {
+      table_name: "tbl_act_3"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "act_3"
     }
   }
   events {

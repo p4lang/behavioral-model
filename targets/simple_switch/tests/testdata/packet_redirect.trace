@@ -40,6 +40,31 @@ root {
     }
   }
   events {
+    table_lookup {
+      table_name: "t_ingress_1"
+      hit {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "_set_port"
+      params: "\002"
+    }
+  }
+  events {
+    table_lookup {
+      table_name: "t_ingress_2"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "NoAction"
+    }
+  }
+  events {
     pipeline_stage {
       stage_name: "ingress"
       stage_kind: CONTROL
@@ -51,6 +76,30 @@ root {
       stage_name: "egress"
       stage_kind: CONTROL
       direction: ENTER
+    }
+  }
+  events {
+    table_lookup {
+      table_name: "t_egress"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "NoAction"
+    }
+  }
+  events {
+    table_lookup {
+      table_name: "t_exit"
+      miss {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "set_hdr"
     }
   }
   events {
