@@ -901,7 +901,7 @@ class DebuggerAPI(cmd.Cmd):
         objs = list(map(resolve_ctr, self.bps))
         if (args_cnt == 1 and not text) or\
            (args_cnt == 2 and text):
-            return [t for t in zip(*objs)[0] if t.startswith(text)]
+            return [t for t in list(zip(*objs))[0] if t.startswith(text)]
         if (args_cnt == 2 and not text) or\
            (args_cnt == 3 and text):
             return [n for t, n in objs if t == args[1] and n.startswith(text)]
@@ -1063,7 +1063,7 @@ class DebuggerAPI(cmd.Cmd):
         pids = []
         for pid in args:
             if "." in pid:
-                packet_id, copy_id = self.packet_id_from_str(args[0])
+                packet_id, copy_id = self.packet_id_from_str(pid)
             else:
                 try:
                     packet_id = int(pid)
@@ -1072,7 +1072,7 @@ class DebuggerAPI(cmd.Cmd):
                     raise UIn_Error("Bad format for packet id")
             pids.append( (packet_id, copy_id) )
 
-        s = ""
+        s = b""
         for packet_id, copy_id in pids:
             s += struct.pack("QQ", packet_id, copy_id)
 
