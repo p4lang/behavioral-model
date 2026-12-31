@@ -375,6 +375,18 @@
         {
           "name" : "start",
           "id" : 0,
+          "parser_ops" : [],
+          "transitions" : [
+            { "type" : "hexstr", "value" : "0x00000000", "mask" : null, "next_state" : null },
+            { "type" : "default", "value" : null, "mask" : null, "next_state" : "parse_headers" }
+          ],
+          "transition_key" : [
+            { "type" : "field", "value" : ["standard_metadata", "packet_length"] }
+          ]
+        },
+        {
+          "name" : "parse_headers",
+          "id" : 1,
           "parser_ops" : [
             {
               "parameters" : [

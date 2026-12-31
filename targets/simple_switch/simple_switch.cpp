@@ -585,6 +585,9 @@ SimpleSwitch::ingress_thread() {
         packet_copy->get_phv()
             ->get_field("standard_metadata.ingress_port")
             .set(ingress_port);
+        packet_copy->get_phv()
+            ->get_field("standard_metadata.packet_length")
+            .set(ingress_packet_size);
         parser->parse(packet_copy.get());
         copy_field_list_and_set_type(packet, packet_copy,
                                      PKT_INSTANCE_TYPE_INGRESS_CLONE,
