@@ -1444,6 +1444,12 @@ class RuntimeAPI(cmd.Cmd):
         except Exception:
             raise UIn_Error("Bad format for handle")
 
+        if len(match_key) != table.num_key_fields():
+            raise UIn_Error(
+                "Table %s needs %d key fields" % (
+                    table_name, table.num_key_fields())
+            )
+
         match_key = parse_match_key(table, match_key)
 
         print("Adding entry to indirect match table", table.name)

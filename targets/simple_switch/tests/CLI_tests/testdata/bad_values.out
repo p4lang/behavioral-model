@@ -25,6 +25,12 @@ Invalid match key: Invalid prefix length abc, it should be between 0 and 32
 ????
 Invalid match key: Invalid prefix length 33, it should be between 0 and 32
 ????
+Error: Table ecmp_group needs 1 key fields
+????
+Error: Table ecmp_group needs 1 key fields
+????
+Error: Table ecmp_group needs 1 key fields
+????
 Adding entry to indirect match table ecmp_group
 Entry has been added with handle 0
 ????
