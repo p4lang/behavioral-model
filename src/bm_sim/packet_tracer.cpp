@@ -7,8 +7,11 @@
 #ifdef BM_PACKET_TRACE_ON
 
 #include <bm/bm_sim/_assert.h>
+#include <bm/bm_sim/actions.h>
+#include <bm/bm_sim/data.h>
 #include <bm/bm_sim/deparser.h>
 #include <bm/bm_sim/logger.h>
+#include <bm/bm_sim/match_tables.h>
 #include <bm/bm_sim/packet.h>
 #include <bm/bm_sim/parser.h>
 #include <bm/bm_sim/pipeline.h>
@@ -208,23 +211,32 @@ void PacketTracer::condition_eval(const Packet& packet, const Conditional& cond,
 void PacketTracer::table_hit(const Packet& packet,
                              const MatchTableAbstract& table,
                              entry_handle_t handle) {
-  _BM_UNUSED(packet);
-  _BM_UNUSED(table);
-  _BM_UNUSED(handle);
+  p4::bm::TraceEvent ev;
+  p4::bm::TableLookupEvent* tl = ev.mutable_table_lookup();
+  tl->set_table_name(table.get_name());
+  tl->mutable_hit()->set_entry_handle(handle);
+  trace_add_event(packet, std::move(ev));
 }
 
 void PacketTracer::table_miss(const Packet& packet,
                               const MatchTableAbstract& table) {
-  _BM_UNUSED(packet);
-  _BM_UNUSED(table);
+  p4::bm::TraceEvent ev;
+  p4::bm::TableLookupEvent* tl = ev.mutable_table_lookup();
+  tl->set_table_name(table.get_name());
+  tl->mutable_miss();
+  trace_add_event(packet, std::move(ev));
 }
 
 void PacketTracer::action_execute(const Packet& packet,
                                   const ActionFn& action_fn,
                                   const ActionData& action_data) {
-  _BM_UNUSED(packet);
-  _BM_UNUSED(action_fn);
-  _BM_UNUSED(action_data);
+  p4::bm::TraceEvent ev;
+  p4::bm::ActionExecutionEvent* ae = ev.mutable_action_execution();
+  ae->set_action_name(action_fn.get_name());
+  for (const Data& param : action_data.action_data) {
+    ae->add_params(param.get_string());
+  }
+  trace_add_event(packet, std::move(ev));
 }
 
 void PacketTracer::config_change() {}

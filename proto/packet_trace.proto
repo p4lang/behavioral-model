@@ -42,6 +42,10 @@ message TraceEvent {
   oneof event {
     // Pipeline lifecycle.
     PipelineStageEvent pipeline_stage = 1;
+
+    // Control flow.
+    TableLookupEvent table_lookup = 2;
+    ActionExecutionEvent action_execution = 3;
   }
 }
 
@@ -63,6 +67,34 @@ message PipelineStageEvent {
     EXIT = 2;
   }
   Direction direction = 3;
+}
+
+// Fired when a table is applied. The action that runs as a result, if any, is
+// the ActionExecutionEvent that follows.
+message TableLookupEvent {
+  string table_name = 1;
+
+  message Hit {
+    // Handle of the matching entry, as returned when the entry was added.
+    uint32 entry_handle = 1;
+  }
+  message Miss {}
+
+  // A oneof rather than a bool, so that a miss is visible in text format.
+  oneof result {
+    Hit hit = 2;
+    Miss miss = 3;
+  }
+}
+
+// Fired when an action starts executing.
+message ActionExecutionEvent {
+  string action_name = 1;
+
+  // Values of the action parameters, in declaration order. Each one is
+  // big-endian and as short as possible: the declared width is not kept, and
+  // zero is one zero byte.
+  repeated bytes params = 2;
 }
 
 // Packet was transmitted out of a port.

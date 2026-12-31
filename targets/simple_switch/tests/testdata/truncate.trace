@@ -39,6 +39,113 @@ root {
     }
   }
   events {
+    table_lookup {
+      table_name: "t_ingress"
+      hit {
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "_truncate"
+      params: " "
+      params: "\002"
+    }
+  }
+  events {
+    pipeline_stage {
+      stage_name: "ingress"
+      stage_kind: CONTROL
+      direction: EXIT
+    }
+  }
+  events {
+    pipeline_stage {
+      stage_name: "egress"
+      stage_kind: CONTROL
+      direction: ENTER
+    }
+  }
+  events {
+    pipeline_stage {
+      stage_name: "egress"
+      stage_kind: CONTROL
+      direction: EXIT
+    }
+  }
+  events {
+    pipeline_stage {
+      stage_name: "deparser"
+      stage_kind: DEPARSER
+      direction: ENTER
+    }
+  }
+  events {
+    pipeline_stage {
+      stage_name: "deparser"
+      stage_kind: DEPARSER
+      direction: EXIT
+    }
+  }
+}
+
+=========================================================================
+Packet trace test: truncate: second entry, zero parameter
+Two entries are installed and the packet matches the second one, so the trace shows a non-zero entry handle. That entry forwards to port 0, so the trace also shows an action parameter that is zero.
+=========================================================================
+-- INPUT ----------------------------------------------------------------
+P4 pipeline: truncate.json
+Table programming (runtime only; config-baked defaults not shown):
+  t_ingress: add entry [0x01] => _truncate(32, 2)
+  t_ingress: add entry [0x02] => _truncate(16, 0)
+Input packets:
+  port=1 len=64 bytes=02ababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab
+-- OUTPUT ---------------------------------------------------------------
+Output packets:
+  port=0 len=16 bytes=02ababababababababababababababab
+Number of packet traces: 1
+--- trace 0
+input {
+  ingress_port: 1
+}
+root {
+  events {
+    pipeline_stage {
+      stage_name: "parser"
+      stage_kind: PARSER
+      direction: ENTER
+    }
+  }
+  events {
+    pipeline_stage {
+      stage_name: "parser"
+      stage_kind: PARSER
+      direction: EXIT
+    }
+  }
+  events {
+    pipeline_stage {
+      stage_name: "ingress"
+      stage_kind: CONTROL
+      direction: ENTER
+    }
+  }
+  events {
+    table_lookup {
+      table_name: "t_ingress"
+      hit {
+        entry_handle: 1
+      }
+    }
+  }
+  events {
+    action_execution {
+      action_name: "_truncate"
+      params: "\020"
+      params: "\000"
+    }
+  }
+  events {
     pipeline_stage {
       stage_name: "ingress"
       stage_kind: CONTROL

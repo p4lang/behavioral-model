@@ -379,17 +379,33 @@ std::vector<TraceTestCase> recirc_cases() {
 }
 
 std::vector<TraceTestCase> truncate_cases() {
-  return {TraceTestCase{
-      "truncate to 32 bytes",
-      "A 128-byte packet matches an entry that truncates it to 32 bytes and "
-      "forwards it to port 2.",
-      [](SimpleSwitch* sw, std::ostream& os) {
-        add_exact_entry(sw, os, "t_ingress", {std::string(1, '\x01')},
-                        "_truncate", {32, 2});
+  return {
+      TraceTestCase{
+          "truncate to 32 bytes",
+          "A 128-byte packet matches an entry that truncates it to 32 bytes "
+          "and forwards it to port 2.",
+          [](SimpleSwitch* sw, std::ostream& os) {
+            add_exact_entry(sw, os, "t_ingress", {std::string(1, '\x01')},
+                            "_truncate", {32, 2});
+          },
+          {InputPacket{1, std::string(1, '\x01') + std::string(127, '\xab')}},
+          1,
       },
-      {InputPacket{1, std::string(1, '\x01') + std::string(127, '\xab')}},
-      1,
-  }};
+      TraceTestCase{
+          "second entry, zero parameter",
+          "Two entries are installed and the packet matches the second one, so "
+          "the trace shows a non-zero entry handle. That entry forwards to "
+          "port 0, so the trace also shows an action parameter that is zero.",
+          [](SimpleSwitch* sw, std::ostream& os) {
+            add_exact_entry(sw, os, "t_ingress", {std::string(1, '\x01')},
+                            "_truncate", {32, 2});
+            add_exact_entry(sw, os, "t_ingress", {std::string(1, '\x02')},
+                            "_truncate", {16, 0});
+          },
+          {InputPacket{1, std::string(1, '\x02') + std::string(63, '\xab')}},
+          1,
+      },
+  };
 }
 
 std::vector<TraceTestCase> parser_error_cases() {
