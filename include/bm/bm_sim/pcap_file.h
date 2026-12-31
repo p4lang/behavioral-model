@@ -173,10 +173,16 @@ class PcapFilesWriter : public PacketReceiverIface {
   PcapFilesWriter();
   // Add a file corresponding to the specified port.
   void addFile(unsigned port, std::string file);
+  // If set, a packet sent to a port with no corresponding file is written to
+  // <basename><port>_out.pcap, which is created when the first packet is sent.
+  // Must be called before any packet is sent.
+  void setBasename(std::string basename);
   void send_packet(int port_num, const char *buffer, int len);
 
  private:
+  std::mutex mutex;
   std::unordered_map<unsigned, std::unique_ptr<PcapFileOut>> files;
+  std::string basename;
 
   PcapFilesWriter(PcapFilesWriter const& ) = delete;
   PcapFilesWriter& operator=(PcapFilesWriter const&) = delete;

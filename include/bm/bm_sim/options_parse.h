@@ -72,6 +72,8 @@ class OptionsParser {
   bool use_files{false};
   // time to wait (in seconds) before starting packet processing
   int wait_time{0};
+  // if not empty, used to name the output files for ports with no interface
+  std::string use_files_basename{};
   // if true read/write packets from nanomsg socket instead of interfaces
   bool packet_in{false};
   std::string packet_in_addr{};
