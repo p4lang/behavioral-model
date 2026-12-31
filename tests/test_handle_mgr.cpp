@@ -130,3 +130,17 @@ TEST_F(HandleMgrTest, SetHandle) {
   ASSERT_EQ(0, handle_mgr.set_handle(0));
   ASSERT_EQ(0, handle_mgr.set_handle(1));
 }
+
+// Handles which are already in use must not be returned by get_handle.
+TEST_F(HandleMgrTest, GetHandleAfterSetHandle) {
+  HandleMgr handle_mgr;
+  for (handle_t i : {0, 1, 3}) {
+    ASSERT_EQ(0, handle_mgr.set_handle(i));
+  }
+  for (handle_t expected : {2, 4, 5}) {
+    handle_t handle;
+    ASSERT_EQ(0, handle_mgr.get_handle(&handle));
+    ASSERT_EQ(expected, handle);
+  }
+  ASSERT_EQ(6u, handle_mgr.size());
+}

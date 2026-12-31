@@ -163,14 +163,13 @@ class HandleMgr {
 
   int set_handle(handle_t handle) {
     auto pos = static_cast<size_type>(handle);
-    auto s = handles.size();
-    if (pos >= s)
+    if (pos >= handles.size())
       handles.resize(pos + 1);
     if (!handles.set(pos))
       return -1;
     if (first_unset == pos) {
       first_unset = handles.find_unset_next(pos);
-      first_unset = (first_unset == DynamicBitset::npos) ? s : first_unset;
+      if (first_unset == DynamicBitset::npos) first_unset = handles.size();
     }
     return 0;
   }
