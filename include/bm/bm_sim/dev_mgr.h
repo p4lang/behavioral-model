@@ -164,7 +164,8 @@ class DevMgr : public PacketDispatcherIface {
   // The interface names are instead interpreted as file names.
   // wait_time_in_seconds indicate how long the starting thread should
   // wait before starting to process packets.
-  void set_dev_mgr_files(unsigned wait_time_in_seconds);
+  void set_dev_mgr_files(unsigned wait_time_in_seconds,
+                         const std::string &basename = "");
 
 #ifdef BM_NANOMSG_ON
   // if enforce ports is set to true, packets coming in on un-registered ports

@@ -220,3 +220,37 @@ TEST_F(PcapTest, Write) {
   Status comparison = comparator.compare(getFile1(), getTmpFile());
   ASSERT_EQ(Status::OK, comparison);
 }
+
+TEST_F(PcapTest, WriteBasename) {
+  using Status = PcapFileComparator::Status;
+
+  PcapFilesReader reader(false, 0);
+  reader.addFile(0, getFile1());
+  reader.addFile(1, getFile2());
+  reader.set_packet_handler(packet_handler, static_cast<void *>(this));
+
+  const std::string basename("tmp_port");
+  const std::string port0_file("tmp_port0_out.pcap");
+  const std::string port1_file("tmp_port1_out.pcap");
+  fs::remove(port0_file);
+  fs::remove(port1_file);
+
+  {
+    PcapFilesWriter writer;
+    setReceiver(&writer);
+    writer.addFile(0, getTmpFile());
+    writer.setBasename(basename);
+    // no packet sent yet
+    EXPECT_FALSE(fs::exists(port1_file));
+    reader.start();
+    setReceiver(nullptr);
+  }
+
+  PcapFileComparator comparator(false);
+  EXPECT_EQ(Status::OK, comparator.compare(getFile1(), getTmpFile()));
+  // port 0 has its own file
+  EXPECT_FALSE(fs::exists(port0_file));
+  ASSERT_TRUE(fs::exists(port1_file));
+  EXPECT_EQ(Status::OK, comparator.compare(getFile2(), port1_file));
+  fs::remove(port1_file);
+}

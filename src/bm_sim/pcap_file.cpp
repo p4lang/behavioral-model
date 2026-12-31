@@ -364,7 +364,14 @@ PcapFilesWriter::PcapFilesWriter() {}
 void
 PcapFilesWriter::addFile(unsigned port, std::string file) {
   auto f = std::unique_ptr<PcapFileOut>(new PcapFileOut(port, file));
+  std::lock_guard<std::mutex> lock(mutex);
   files.emplace(port, std::move(f));
+}
+
+
+void
+PcapFilesWriter::setBasename(std::string basename) {
+  this->basename = std::move(basename);
 }
 
 
@@ -372,13 +379,18 @@ void
 PcapFilesWriter::send_packet(int port_num, const char *buffer, int len) {
   unsigned idx = port_num;
 
-  if (files.find(port_num) == files.end())
+  std::lock_guard<std::mutex> lock(mutex);
+  auto it = files.find(idx);
+  if (it == files.end()) {
     // The behavior of the bmi_* library seems to be to ignore
     // packets sent to inexistent interfaces, so we replicate it here.
-    return;
+    if (basename.empty()) return;
+    auto filename = basename + std::to_string(idx) + "_out.pcap";
+    it = files.emplace(idx, std::unique_ptr<PcapFileOut>(
+        new PcapFileOut(idx, filename))).first;
+  }
 
-  auto file = files.at(idx).get();
-  file->writePacket(buffer, len);
+  it->second->writePacket(buffer, len);
 }
 
 }  // namespace bm

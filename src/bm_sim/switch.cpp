@@ -265,7 +265,7 @@ SwitchWContexts::init_from_options_parser(
   if (my_dev_mgr != nullptr)
     set_dev_mgr(std::move(my_dev_mgr));
   else if (parser.use_files)
-    set_dev_mgr_files(parser.wait_time);
+    set_dev_mgr_files(parser.wait_time, parser.use_files_basename);
 #ifdef BM_NANOMSG_ON
   else if (parser.packet_in)
     set_dev_mgr_packet_in(device_id, parser.packet_in_addr, transport);

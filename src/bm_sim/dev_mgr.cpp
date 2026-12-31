@@ -34,8 +34,10 @@ constexpr char DevMgrIface::kPortExtraOutPcap[];
 // Implementation which uses Pcap files to read/write packets
 class FilesDevMgrImp : public DevMgrIface {
  public:
-  FilesDevMgrImp(bool respectTiming, unsigned wait_time_in_seconds)
+  FilesDevMgrImp(bool respectTiming, unsigned wait_time_in_seconds,
+                 const std::string &basename)
       : reader(respectTiming, wait_time_in_seconds) {
+    writer.setBasename(basename);
     p_monitor = PortMonitorIface::make_dummy();
   }
 
@@ -189,10 +191,12 @@ DevMgr::set_dev_mgr(std::unique_ptr<DevMgrIface> my_pimp) {
 }
 
 void
-DevMgr::set_dev_mgr_files(unsigned wait_time_in_seconds) {
+DevMgr::set_dev_mgr_files(unsigned wait_time_in_seconds,
+                          const std::string &basename) {
   assert(!pimp);
   pimp = std::unique_ptr<DevMgrIface>(new FilesDevMgrImp(
-      false /* no real-time packet replay */, wait_time_in_seconds));
+      false /* no real-time packet replay */, wait_time_in_seconds,
+      basename));
 }
 
 void

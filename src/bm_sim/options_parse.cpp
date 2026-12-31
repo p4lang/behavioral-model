@@ -98,6 +98,11 @@ OptionsParser::parse(int argc, char *argv[], TargetParserIface *tp,
        "(interface X corresponds to two files X_in.pcap and X_out.pcap). "
        "Argument is the time to wait (in seconds) before starting to process "
        "the packet files.")
+      ("use-files-basename", po::value<std::string>(),
+       "Used with '--use-files', write packets sent to a port N for which no "
+       "interface was provided to <basename>N_out.pcap. The file is only "
+       "created if a packet is sent to the port. By default these packets are "
+       "ignored.")
 #ifdef BM_NANOMSG_ON
       ("packet-in", po::value<std::string>(),
        "Enable receiving packet on this (nanomsg) socket. "
@@ -403,6 +408,14 @@ OptionsParser::parse(int argc, char *argv[], TargetParserIface *tp,
     wait_time = vm["use-files"].as<int>();
     if (wait_time < 0)
       wait_time = 0;
+  }
+
+  if (vm.count("use-files-basename")) {
+    if (!use_files) {
+      outstream << "Error: --use-files-basename requires --use-files\n";
+      exit(1);
+    }
+    use_files_basename = vm["use-files-basename"].as<std::string>();
   }
 
 #ifdef BM_NANOMSG_ON
