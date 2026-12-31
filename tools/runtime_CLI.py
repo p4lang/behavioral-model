@@ -22,7 +22,41 @@ import bmpy_utils as utils
 
 
 from bm_runtime.standard import Standard
-from bm_runtime.standard.ttypes import *
+from bm_runtime.standard.ttypes import (
+    BmActionEntryType,
+    BmAddEntryOptions,
+    BmCounterValue,
+    BmCrc16Config,
+    BmCrc32Config,
+    BmMatchParam,
+    BmMatchParamExact,
+    BmMatchParamLPM,
+    BmMatchParamRange,
+    BmMatchParamTernary,
+    BmMatchParamType,
+    BmMatchParamValid,
+    BmMeterRateConfig,
+    CounterOperationErrorCode,
+    CrcErrorCode,
+    DevMgrErrorCode,
+    InvalidCounterOperation,
+    InvalidCrcOperation,
+    InvalidDevMgrOperation,
+    InvalidLearnOperation,
+    InvalidMeterOperation,
+    InvalidParseVSetOperation,
+    InvalidRegisterOperation,
+    InvalidSwapOperation,
+    InvalidTableOperation,
+    InvalidToeplitzHashOperation,
+    LearnOperationErrorCode,
+    MeterOperationErrorCode,
+    ParseVSetOperationErrorCode,
+    RegisterOperationErrorCode,
+    SwapOperationErrorCode,
+    TableOperationErrorCode,
+    ToeplitzHashErrorCode,
+)
 try:
     from bm_runtime.simple_pre import SimplePre
 except ImportError:

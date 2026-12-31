@@ -14,11 +14,13 @@ import runtime_CLI
 from runtime_CLI import UIn_Error
 
 from functools import wraps
-import os
-import sys
 
 from sswitch_runtime import SimpleSwitch
-from sswitch_runtime.ttypes import *
+from sswitch_runtime.ttypes import (
+    InvalidMirroringOperation,
+    MirroringOperationErrorCode,
+    MirroringSessionConfig,
+)
 
 def handle_bad_input(f):
     @wraps(f)
