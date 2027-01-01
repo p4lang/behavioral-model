@@ -416,14 +416,37 @@ struct ExpressionTemps {
     return r;
   }
 
+  struct DataOperand {
+    const Data *value;
+    const Field *field;
+  };
+
   void push_data(const Data *data) {
-    data_temps_stack.push_back(data);
+    data_temps_stack.push_back({data, nullptr});
+  }
+
+  void push_data(const Field *field) {
+    data_temps_stack.push_back({field, field});
+  }
+
+  DataOperand pop_operand() {
+    auto operand = data_temps_stack.back();
+    data_temps_stack.pop_back();
+    return operand;
   }
 
   const Data *pop_data() {
-    auto *r = data_temps_stack.back();
-    data_temps_stack.pop_back();
-    return r;
+    return pop_operand().value;
+  }
+
+  bool pop_data_equal() {
+    const auto rhs = pop_operand();
+    const auto lhs = pop_operand();
+    if (*lhs.value != *rhs.value) return false;
+    // P4 varbit equality also requires matching runtime widths.
+    if (!lhs.field || !rhs.field) return true;
+    if (!lhs.field->is_VL() || !rhs.field->is_VL()) return true;
+    return lhs.field->get_nbits() == rhs.field->get_nbits();
   }
 
   void push_header(const Header *hdr) {
@@ -478,7 +501,7 @@ struct ExpressionTemps {
   // Logically, I am using these as stacks but experiments showed that using
   // vectors directly was more efficient.
   std::vector<bool> bool_temps_stack;
-  std::vector<const Data *> data_temps_stack;
+  std::vector<DataOperand> data_temps_stack;
   std::vector<const Header *> header_temps_stack;
   std::vector<const StackIface *> stack_temps_stack;
   std::vector<const HeaderUnion *> union_temps_stack;
@@ -612,15 +635,11 @@ Expression::eval_(const PHV &phv,
         break;
 
       case ExprOpcode::EQ_DATA:
-        rd = temps->pop_data();
-        ld = temps->pop_data();
-        temps->push_bool(*ld == *rd);
+        temps->push_bool(temps->pop_data_equal());
         break;
 
       case ExprOpcode::NEQ_DATA:
-        rd = temps->pop_data();
-        ld = temps->pop_data();
-        temps->push_bool(*ld != *rd);
+        temps->push_bool(!temps->pop_data_equal());
         break;
 
       case ExprOpcode::GT_DATA:

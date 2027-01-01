@@ -115,3 +115,34 @@ TEST_F(ExpressionsTest, OutOfBoundsStackAccess) {
   // future, we may log an error message as well.
   EXPECT_THROW(expr.eval_header(phv.get()), std::out_of_range);
 }
+
+TEST(Expressions, VarbitComparison) {
+  HeaderType type("varbit_t", 0);
+  type.push_back_VL_field("data", 4, nullptr);
+  PHVFactory factory;
+  factory.push_back_header("left", 0, type);
+  factory.push_back_header("right", 1, type);
+  auto phv = factory.create();
+
+  auto compare = [&phv](ExprOpcode op) {
+    Expression expr;
+    expr.push_back_load_field(0, 0);
+    expr.push_back_load_field(1, 0);
+    expr.push_back_op(op);
+    expr.build();
+    return expr.eval_bool(*phv);
+  };
+
+  phv->get_header(0).extract_VL("\x01", 8);
+  phv->get_header(1).extract_VL("\x00\x01", 16);
+  EXPECT_FALSE(compare(ExprOpcode::EQ_DATA));
+  EXPECT_TRUE(compare(ExprOpcode::NEQ_DATA));
+
+  phv->get_header(1).extract_VL("\x01", 8);
+  EXPECT_TRUE(compare(ExprOpcode::EQ_DATA));
+  EXPECT_FALSE(compare(ExprOpcode::NEQ_DATA));
+
+  phv->get_header(1).extract_VL("\x02", 8);
+  EXPECT_FALSE(compare(ExprOpcode::EQ_DATA));
+  EXPECT_TRUE(compare(ExprOpcode::NEQ_DATA));
+}
