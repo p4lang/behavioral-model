@@ -194,13 +194,7 @@ if(WITH_PI)
   find_package(Protobuf REQUIRED)
   find_package(gRPC REQUIRED)
 
-  # Verify that PI headers are present
-  check_include_files("PI/pi.h;PI/target/pi_imp.h;PI/p4info.h"
-    HAVE_PI_HEADERS LANGUAGE CXX)
-  if (NOT HAVE_PI_HEADERS)
-    set(PI_URL "https://github.com/p4lang/PI/")
-    message(SEND_ERROR "Cannot find PI headers, did you install ${PI_URL}")
-  endif()
+  find_package(PI CONFIG REQUIRED)
 endif()
 
 if(REQUIRE_MODULES AND NOT ENABLE_MODULES)

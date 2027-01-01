@@ -56,12 +56,15 @@ foreach(TEST ${TESTS})
     gtest
     simpleswitchgrpc
     simpleswitch
-    piprotogrpc
-    piprotobuf
-    pifeproto
-    pigrpcserver
-    pi
-    pip4info
+    PI::piprotogrpc
+    PI::piprotobuf
+    PI::pifeproto
+    PI::pigrpcserver
+    PI::pi
+    $<$<PLATFORM_ID:Linux>:-Wl,--whole-archive>
+    bmpi
+    $<$<PLATFORM_ID:Linux>:-Wl,--no-whole-archive>
+    PI::pip4info
     ${PROTOBUF_LIBRARIES}
     ${GRPCPP_LIBRARIES}
   )
