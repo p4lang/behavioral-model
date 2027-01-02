@@ -403,6 +403,17 @@ class RuntimeInterface {
       cxt_id_t cxt_id, const std::string &calc_name,
       const ToeplitzMgr::key_t &key) = 0;
 
+  //! Keeps the P4 program loaded and restores the observable forwarding state
+  //! to what it was just after the program was loaded, including the initial
+  //! values defined by the P4 program and by the architecture. This covers the
+  //! extern instances (see ExternType::reset_state()) and the state of the
+  //! target (see SwitchWContexts::reset_target_state_()).
+  //!
+  //! The switch can process packets during the reset. Each object (table,
+  //! register array, extern instance...) is reset on its own, so a packet can
+  //! see some of them before their reset and others after.
+  //!
+  //! See docs/runtime_CLI.md for the known limitations.
   virtual ErrorCode
   reset_state() = 0;
 

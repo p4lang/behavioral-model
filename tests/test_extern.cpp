@@ -13,6 +13,9 @@
 #include <bm/bm_sim/extern.h>
 #include <bm/bm_sim/P4Objects.h>
 
+#include <future>
+#include <mutex>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -32,6 +35,10 @@ class ExternCounter : public ExternType {
 
   void reset() {
     count = init_count_;
+  }
+
+  void reset_state() override {
+    reset();
   }
 
   void init() override {
@@ -158,6 +165,33 @@ class ExternExpression : public ExternType {
 BM_REGISTER_EXTERN(ExternExpression);
 BM_REGISTER_EXTERN_METHOD(ExternExpression, set_var2, const Data &);
 BM_REGISTER_EXTERN_METHOD(ExternExpression, execute, Data &);
+
+// checks that the lock of the instance is held during reset_state()
+class ExternResetLock : public ExternType {
+ public:
+  BM_EXTERN_ATTRIBUTES { }
+
+  void init() override {
+    instance_mutex = _unique_lock().mutex();
+  }
+
+  void reset_state() override {
+    // from another thread, because this one holds the lock
+    locked = std::async(std::launch::async, [this] {
+      return !UniqueLock(*instance_mutex, std::try_to_lock).owns_lock();
+    }).get();
+  }
+
+  // not exposed as an extern method, for testing
+  bool was_locked() const { return locked; }
+
+ private:
+  // implementation members
+  std::mutex *instance_mutex{nullptr};
+  bool locked{false};
+};
+
+BM_REGISTER_EXTERN(ExternResetLock);
 
 void set_field1(Field &v) {
   v.set(1);
@@ -317,6 +351,33 @@ TEST_F(ExternTest, ExternP4Objects) {
   extern_instance->_set_p4objects(&objects);
   extern_instance->init();
   ASSERT_EQ(register_array, typed_instance->get_register_array());
+}
+
+// reset_state() restores the initial value given by the attribute, with the
+// lock of the instance held.
+TEST_F(ExternTest, ResetState) {
+  std::stringstream is;
+  is << "{\"extern_instances\":["
+     << "{\"name\":\"my_counter\",\"id\":0,\"type\":\"ExternCounter\","
+     << "\"attribute_values\":[{\"name\":\"init_count\",\"type\":\"hexstr\","
+     << "\"value\":\"0x7\"}]},"
+     << "{\"name\":\"my_lock\",\"id\":1,\"type\":\"ExternResetLock\"}]}";
+  P4Objects objects;
+  LookupStructureFactory factory;
+  ASSERT_EQ(0, objects.init_objects(&is, &factory));
+  auto counter = dynamic_cast<ExternCounter *>(
+      objects.get_extern_instance("my_counter"));
+  ASSERT_NE(nullptr, counter);
+  auto lock = dynamic_cast<ExternResetLock *>(
+      objects.get_extern_instance("my_lock"));
+  ASSERT_NE(nullptr, lock);
+
+  ASSERT_EQ(7u, counter->get());
+  counter->increment_by(Data(44));
+  ASSERT_EQ(51u, counter->get());
+  objects.reset_state();
+  EXPECT_EQ(7u, counter->get());
+  EXPECT_TRUE(lock->was_locked());
 }
 
 TEST_F(ExternTest, ExternExpression) {

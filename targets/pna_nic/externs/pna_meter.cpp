@@ -30,17 +30,17 @@ void PNA_Meter::init() {
 }
 
 void PNA_Meter::execute(const Data &index, Data &value) {
-  auto idx = index.get<size_t>();
-  if (idx >= size()) {
+  if (!index.is_valid_index(size())) {
     BMLOG_ERROR_PKT(get_packet(),
                     "Attempted to execute meter '{}' with size {}"
                     " at out-of-bounds index {}."
                     "  No meters were updated, and neither was"
                     " the value field.",
-                    get_name(), size(), idx);
+                    get_name(), size(), index.get_string_repr());
     return;
   }
 
+  auto idx = index.get<size_t>();
   auto color_out = _meter->execute_meter(get_packet(), idx, 0u);
 
   // color adjustment for PNA:
@@ -76,6 +76,10 @@ const Meter &PNA_Meter::get_meter(size_t idx) const {
 Meter::MeterErrorCode
 PNA_Meter::set_rates(const std::vector<Meter::rate_config_t> &configs) {
   return _meter->set_rates(configs);
+}
+
+void PNA_Meter::reset_state() {
+  _meter->reset_state();
 }
 
 BM_REGISTER_EXTERN_W_NAME(Meter, PNA_Meter);

@@ -108,7 +108,7 @@ class PsaSwitch::MirroringSessions {
 };
 
 PsaSwitch::PsaSwitch(bool enable_swap)
-  : Switch(enable_swap),
+  : PortableSwitch(enable_swap),
     input_buffer(1024),
 #ifdef SSWITCH_PRIORITY_QUEUEING_ON
     egress_buffers(nb_egress_threads,

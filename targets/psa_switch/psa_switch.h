@@ -26,6 +26,7 @@
 #include <vector>
 #include <functional>
 
+#include "../portable_common/portable_switch.h"
 #include "externs/psa_counter.h"
 #include "externs/psa_meter.h"
 #include "externs/psa_random.h"
@@ -53,7 +54,7 @@ namespace bm {
 
 namespace psa {
 
-class PsaSwitch : public Switch {
+class PsaSwitch : public PortableSwitch<PSA_Counter, PSA_Meter> {
  public:
   using mirror_id_t = int;
 
@@ -117,91 +118,6 @@ class PsaSwitch : public Switch {
   }
 
   void set_transmit_fn(TransmitFn fn);
-
-  // overriden interfaces
-  Counter::CounterErrorCode
-  read_counters(cxt_id_t cxt_id,
-                const std::string &counter_name,
-                size_t index,
-                MatchTableAbstract::counter_value_t *bytes,
-                MatchTableAbstract::counter_value_t *packets) override {
-    auto *context = get_context(cxt_id);
-    auto *ex = context->get_extern_instance(counter_name).get();
-    if (!ex) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-    auto *counter = static_cast<PSA_Counter*>(ex);
-    if (index >= counter->size())
-      return Counter::CounterErrorCode::INVALID_INDEX;
-    counter->get_counter(index).query_counter(bytes, packets);
-    return Counter::CounterErrorCode::SUCCESS;
-  }
-
-  Counter::CounterErrorCode
-  write_counters(cxt_id_t cxt_id,
-                 const std::string &counter_name,
-                 size_t index,
-                 MatchTableAbstract::counter_value_t bytes,
-                 MatchTableAbstract::counter_value_t packets) override {
-    auto *context = get_context(cxt_id);
-    auto *ex = context->get_extern_instance(counter_name).get();
-    if (!ex) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-    auto *counter = static_cast<PSA_Counter*>(ex);
-    if (index >= counter->size())
-      return Counter::CounterErrorCode::INVALID_INDEX;
-    counter->get_counter(index).write_counter(bytes, packets);
-    return Counter::CounterErrorCode::SUCCESS;
-  }
-
-  Counter::CounterErrorCode
-  reset_counters(cxt_id_t cxt_id,
-                 const std::string &counter_name) override {
-    Context *context = get_context(cxt_id);
-    ExternType *ex = context->get_extern_instance(counter_name).get();
-    if (!ex) return Counter::CounterErrorCode::INVALID_COUNTER_NAME;
-    PSA_Counter *counter = static_cast<PSA_Counter*>(ex);
-    return counter->reset_counters();
-  }
-
-  MeterErrorCode
-  meter_array_set_rates(
-      cxt_id_t cxt_id, const std::string &meter_name,
-      const std::vector<Meter::rate_config_t> &configs) override {
-    auto *context = get_context(cxt_id);
-    auto *ex = context->get_extern_instance(meter_name).get();
-    if (!ex) return Meter::MeterErrorCode::INVALID_METER_NAME;
-    auto *meter = static_cast<PSA_Meter*>(ex);
-    meter->set_rates(configs);
-    return Meter::MeterErrorCode::SUCCESS;
-  }
-
-  MeterErrorCode
-  meter_set_rates(cxt_id_t cxt_id,
-                  const std::string &meter_name, size_t idx,
-                  const std::vector<Meter::rate_config_t> &configs) override {
-    auto *context = get_context(cxt_id);
-    auto *ex = context->get_extern_instance(meter_name).get();
-    if (!ex) return Meter::MeterErrorCode::INVALID_METER_NAME;
-    auto *meter = static_cast<PSA_Meter*>(ex);
-    if (idx >= meter->size())
-      return Meter::MeterErrorCode::INVALID_INDEX;
-    meter->get_meter(idx).set_rates(configs);
-    return Meter::MeterErrorCode::SUCCESS;
-  }
-
-  MeterErrorCode
-  meter_get_rates(cxt_id_t cxt_id,
-                  const std::string &meter_name, size_t idx,
-                  std::vector<Meter::rate_config_t> *configs) override {
-    auto *context = get_context(cxt_id);
-    auto *ex = context->get_extern_instance(meter_name).get();
-    if (!ex) return Meter::MeterErrorCode::INVALID_METER_NAME;
-    auto *meter = static_cast<PSA_Meter*>(ex);
-    if (idx >= meter->size())
-      return Meter::MeterErrorCode::INVALID_INDEX;
-    auto conf_vec = meter->get_meter(idx).get_rates();
-    for (auto conf : conf_vec)
-        configs->push_back(conf);
-    return Meter::MeterErrorCode::SUCCESS;
-  }
 
   // TODO(derek): override RuntimeInterface methods not yet supported
   //              by psa_switch and log an error msg / return error code

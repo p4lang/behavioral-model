@@ -26,6 +26,13 @@ class CustomCounter : public bm::ExternType {
     count = init_count;
   }
 
+  // Not an extern method: called when the control plane resets the state of the
+  // switch. Restores the initial count, which is a constructor argument in the
+  // P4 program and need not be 0.
+  void reset_state() override {
+    reset();
+  }
+
   void read(bm::Data &count) const {
     count = this->count;
   }

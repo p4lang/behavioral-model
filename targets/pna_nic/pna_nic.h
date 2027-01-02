@@ -26,6 +26,10 @@
 #include <vector>
 #include <functional>
 
+#include "../portable_common/portable_switch.h"
+#include "externs/pna_counter.h"
+#include "externs/pna_meter.h"
+
 using ts_res = std::chrono::microseconds;
 using std::chrono::duration_cast;
 using ticks = std::chrono::nanoseconds;
@@ -34,11 +38,15 @@ namespace bm {
 
 namespace pna {
 
-class PnaNic : public Switch {
+class PnaNic : public PortableSwitch<PNA_Counter, PNA_Meter> {
  public:
 
   using TransmitFn = std::function<void(port_t, packet_id_t,
                                         const char *, int)>;
+
+  // packet register set to 1 by drop_packet() and to 0 by send_to_port(); the
+  // last of these calls in the main control decides the fate of the packet
+  static constexpr size_t PACKET_DROP_REG_IDX = 1;
 
 
  private:

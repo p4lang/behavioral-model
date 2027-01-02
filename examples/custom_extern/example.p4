@@ -56,6 +56,8 @@ control MyIngress(
     inout standard_metadata_t std_meta
 ) {
     CustomCounter<bit<8>>(0x01) custom_counter;
+    // Counts the packets, starting from 5. Only the control plane resets it.
+    CustomCounter<bit<8>>(0x05) packet_counter;
     bit<8> count;
 
     apply {
@@ -68,6 +70,10 @@ control MyIngress(
         custom_counter.reset();
         custom_counter.read(count);
         custom_set(hdr.test.c, count);
+
+        packet_counter.increment_by(0x01);
+        packet_counter.read(count);
+        custom_set(hdr.test.d, count);
 
         // Always forward the packet to port 1.
         std_meta.egress_spec = 1;

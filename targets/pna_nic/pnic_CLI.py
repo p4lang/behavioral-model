@@ -36,9 +36,6 @@ class PnaNicAPI(runtime_CLI.RuntimeAPI):
         "Get time elapsed (in microseconds) since the nic clock's epoch: get_time_since_epoch"
         print(self.pnic_client.get_time_since_epoch_us())
 
-def load_json_pna(json):
-    pass
-
 def main():
     args = runtime_CLI.get_parser().parse_args()
 
@@ -51,7 +48,8 @@ def main():
         args.thrift_ip, args.thrift_port, services
     )
 
-    runtime_CLI.load_json_config(standard_client, args.json, load_json_pna)
+    runtime_CLI.load_json_config(standard_client, args.json,
+                                 runtime_CLI.load_json_extern_meters)
 
     PnaNicAPI(args.pre, standard_client, mc_client, pnic_client).cmdloop()
 

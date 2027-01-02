@@ -17,8 +17,7 @@
 #include <bm/bm_sim/phv.h>
 #include <bm/bm_sim/logger.h>
 
-#include <random>
-#include <thread>
+#include "pna_nic.h"
 
 namespace bm {
 
@@ -64,14 +63,39 @@ class remove_header : public ActionPrimitive<Header &> {
 
 REGISTER_PRIMITIVE(remove_header);
 
+// send_to_port() and drop_packet() are the forwarding functions of pna.p4:
+// the last one called in the main control decides the fate of the packet
+
 // extern function: send_to_port
 class send_to_port : public ActionPrimitive<const Data &> {
   void operator ()(const Data &dest_port) {
     get_packet().set_egress_port(dest_port.get<uint32_t>());
+    get_packet().set_register(PnaNic::PACKET_DROP_REG_IDX, 0);
   }
 };
 
 REGISTER_PRIMITIVE(send_to_port);
+
+// extern function: drop_packet
+class drop_packet : public ActionPrimitive<> {
+  void operator ()() {
+    get_packet().set_register(PnaNic::PACKET_DROP_REG_IDX, 1);
+  }
+};
+
+REGISTER_PRIMITIVE(drop_packet);
+
+// extern Register: read() and write()
+using core::register_read;
+REGISTER_PRIMITIVE(register_read);
+
+using core::register_write;
+REGISTER_PRIMITIVE(register_write);
+
+// extern Random: read()
+// p4c does not instantiate the PNA_Random extern, it emits this primitive
+using core::modify_field_rng_uniform;
+REGISTER_PRIMITIVE(modify_field_rng_uniform);
 
 }  // namespace bm::pna
 

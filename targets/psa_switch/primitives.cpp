@@ -16,10 +16,6 @@
 #include <bm/bm_sim/packet.h>
 #include <bm/bm_sim/phv.h>
 #include <bm/bm_sim/logger.h>
-#include <bm/spdlog/fmt/ostr.h>
-
-#include <random>
-#include <thread>
 
 namespace bm {
 
@@ -33,20 +29,7 @@ class modify_field : public ActionPrimitive<Data &, const Data &> {
 
 REGISTER_PRIMITIVE(modify_field);
 
-class modify_field_rng_uniform
-  : public ActionPrimitive<Data &, const Data &, const Data &> {
-  void operator ()(Data &f, const Data &b, const Data &e) {
-    // TODO(antonin): a little hacky, fix later if there is a need using GMP
-    // random fns
-    using engine = std::default_random_engine;
-    using hash = std::hash<std::thread::id>;
-    static thread_local engine generator(hash()(std::this_thread::get_id()));
-    using distrib64 = std::uniform_int_distribution<uint64_t>;
-    distrib64 distribution(b.get_uint64(), e.get_uint64());
-    f.set(distribution(generator));
-  }
-};
-
+using core::modify_field_rng_uniform;
 REGISTER_PRIMITIVE(modify_field_rng_uniform);
 
 class add_to_field : public ActionPrimitive<Field &, const Data &> {
@@ -307,56 +290,12 @@ class count : public ActionPrimitive<CounterArray &, const Data &> {
 
 REGISTER_PRIMITIVE(count);
 
-// Checks the whole index before get<size_t>(), which keeps only the low bits of
-// a wider index.
-static bool index_in_range(const Data &index, size_t size) {
-  return index.sign() >= 0 && index < Data(size);
-}
-
 // PSA v1.2 section 7.9: a write at an out-of-bounds index has no effect, and a
-// read returns an unspecified value. When the check of a read fails, the
-// destination is left unchanged, as in debug builds of simple_switch. The index
-// is checked in every build.
-class register_read
-  : public ActionPrimitive<Field &, const RegisterArray &, const Data &> {
-  void operator ()(Field &dst, const RegisterArray &src, const Data &idx) {
-    if (!index_in_range(idx, src.size())) {
-        BMLOG_ERROR_PKT(get_packet(),
-                        "Attempted to read register '{}' with size {}"
-                        " at out-of-bounds index {}."
-                        "  Dest field was not updated.",
-                        src.get_name(), src.size(), idx.get_string_repr());
-        return;
-    }
-    auto i = idx.get<size_t>();
-    dst.set(src[i]);
-    BMLOG_TRACE_PKT(get_packet(),
-                    "Read register '{}' at index {} read value {}",
-                    src.get_name(), i, fmt::streamed(src[i]));
-  }
-};
-
+// read returns an unspecified value (here, the destination is left unchanged).
+using core::register_read;
 REGISTER_PRIMITIVE(register_read);
 
-class register_write
-  : public ActionPrimitive<RegisterArray &, const Data &, const Data &> {
-  void operator ()(RegisterArray &dst, const Data &idx, const Data &src) {
-    if (!index_in_range(idx, dst.size())) {
-        BMLOG_ERROR_PKT(get_packet(),
-                        "Attempted to write register '{}' with size {}"
-                        " at out-of-bounds index {}."
-                        "  No register array elements were updated.",
-                        dst.get_name(), dst.size(), idx.get_string_repr());
-        return;
-    }
-    auto i = idx.get<size_t>();
-    dst[i].set(src);
-    BMLOG_TRACE_PKT(get_packet(),
-                    "Wrote register '{}' at index {} with value {}",
-                    dst.get_name(), i, fmt::streamed(dst[i]));
-  }
-};
-
+using core::register_write;
 REGISTER_PRIMITIVE(register_write);
 
 // I cannot name this "truncate" and register it with the usual

@@ -7,7 +7,7 @@ add_definitions(-DTESTDATADIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
 
 set(COMMON_SRCS main.cpp)
 set(TESTS test_internet_checksum test_hash test_meter_counter_bounds
-  test_meter_color_aware test_resubmit test_register_bounds)
+  test_meter_color_aware test_resubmit test_register_bounds test_counter_meter)
 foreach(TEST_NAME ${TESTS})
   add_executable(${TEST_NAME}
     ${COMMON_SRCS}
@@ -27,6 +27,7 @@ foreach(TEST_NAME ${TESTS})
 
   target_include_directories(${TEST_NAME} PRIVATE
     ..
+    ${CMAKE_SOURCE_DIR}/targets/test_utils
   )
 
   add_test(NAME psa_switch/${TEST_NAME} COMMAND ${TEST_NAME})
@@ -40,6 +41,7 @@ add_executable(psa_switch_test_all
   test_meter_color_aware.cpp
   test_resubmit.cpp
   test_register_bounds.cpp
+  test_counter_meter.cpp
 )
 
 target_link_libraries(psa_switch_test_all
@@ -56,6 +58,7 @@ endif()
 
 target_include_directories(psa_switch_test_all PRIVATE
   ..
+  ${CMAKE_SOURCE_DIR}/targets/test_utils
 )
 
 set_target_properties(psa_switch_test_all PROPERTIES

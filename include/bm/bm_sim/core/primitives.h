@@ -79,6 +79,31 @@ struct log_msg : public ActionPrimitive<const std::string &,
                    const std::vector<Data> data_vector);
 };
 
+// The core does not register the primitives below: a target that needs one of
+// them registers it with REGISTER_PRIMITIVE.
+
+//! Reads a register. An out-of-bounds index is logged as an error and leaves
+//! \p dst unchanged.
+struct register_read
+    : public ActionPrimitive<Field &, const RegisterArray &, const Data &> {
+  void operator ()(Field &dst, const RegisterArray &src, const Data &idx);
+};
+
+//! Writes a register. An out-of-bounds index is logged as an error and has no
+//! other effect.
+struct register_write
+    : public ActionPrimitive<RegisterArray &, const Data &, const Data &> {
+  void operator ()(RegisterArray &dst, const Data &idx, const Data &src);
+};
+
+//! Sets \p dst to a random number between \p lo and \p hi, both included. The
+//! bounds can have any width. If \p lo is greater than \p hi, an error is
+//! logged and \p dst is left unchanged.
+struct modify_field_rng_uniform
+    : public ActionPrimitive<Data &, const Data &, const Data &> {
+  void operator ()(Data &dst, const Data &lo, const Data &hi);
+};
+
 }  // namespace core
 
 }  // namespace bm

@@ -92,6 +92,8 @@ TEST_F(PSA_RegisterBoundsTest, ReadOutOfBounds) {
   EXPECT_EQ(0xdeadu, value().get<unsigned int>());
   read(Data(1000000));
   EXPECT_EQ(0xdeadu, value().get<unsigned int>());
+  read(Data(-1));
+  EXPECT_EQ(0xdeadu, value().get<unsigned int>());
 }
 
 // PSA v1.2 section 7.9: a write at an out-of-bounds index has no effect, in
@@ -99,6 +101,7 @@ TEST_F(PSA_RegisterBoundsTest, ReadOutOfBounds) {
 TEST_F(PSA_RegisterBoundsTest, WriteOutOfBounds) {
   write(Data(size_t{kSize}), 0x55);
   write(Data(1000000), 0x55);
+  write(Data(-1), 0x55);
   for (size_t i = 0; i < kSize; i++)
     EXPECT_EQ(0u, regs[i].get<unsigned int>()) << "index " << i;
 }
