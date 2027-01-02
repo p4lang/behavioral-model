@@ -531,12 +531,13 @@ class ParseVSetCommon : public ParseVSetIface {
     compute_width();
   }
 
-  void add(const ByteContainer &v) override {
+  ErrorCode add(const ByteContainer &v) override {
     ByteContainer new_v = do_padding(v);
     transform_input(new_v);
     assert(new_v.size() == width);
     Lock lock(set_mutex);
     set.insert(std::move(new_v));
+    return SUCCESS;
   }
 
   void remove(const ByteContainer &v) override {
@@ -667,9 +668,9 @@ class ParseVSetMask : public ParseVSetCommon<ParseVSetMask> {
 };
 
 ParseVSet::ParseVSet(const std::string &name, p4object_id_t id,
-                     size_t compressed_bitwidth)
+                     size_t compressed_bitwidth, size_t max_size)
     : NamedP4Object(name, id), compressed_bitwidth(compressed_bitwidth),
-      base(new ParseVSetBase(compressed_bitwidth)) {
+      max_size(max_size), base(new ParseVSetBase(compressed_bitwidth)) {
   add_shadow(base.get());
 }
 
@@ -680,10 +681,13 @@ ParseVSet::add_shadow(ParseVSetIface *shadow) {
   shadows.push_back(shadow);
 }
 
-void
+ParseVSet::ErrorCode
 ParseVSet::add(const ByteContainer &v) {
   Lock lock(shadows_mutex);
+  // the base is never masked, so its size is the number of values added
+  if (base->size() >= max_size && !base->contains(v)) return PARSE_VSET_FULL;
   for (auto shadow : shadows) shadow->add(v);
+  return SUCCESS;
 }
 
 void

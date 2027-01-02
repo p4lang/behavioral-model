@@ -50,12 +50,14 @@ class SimpleSwitchAPI(runtime_CLI.RuntimeAPI):
         if len(args) > 2:
             port = self.parse_int(args[1], "egress_port")
             priority = self.parse_int(args[2], "priority")
-            self.sswitch_client.set_egress_priority_queue_depth(port, priority, depth)
+            ret = self.sswitch_client.set_egress_priority_queue_depth(port, priority, depth)
         elif len(args) == 2:
             port = self.parse_int(args[1], "egress_port")
-            self.sswitch_client.set_egress_queue_depth(port, depth)
+            ret = self.sswitch_client.set_egress_queue_depth(port, depth)
         else:
-            self.sswitch_client.set_all_egress_queue_depths(depth)
+            ret = self.sswitch_client.set_all_egress_queue_depths(depth)
+        if ret != 0:
+            raise UIn_Error("Failed to set queue depth (return code {})".format(ret))
 
     @handle_bad_input
     def do_set_queue_rate(self, line):
@@ -66,12 +68,14 @@ class SimpleSwitchAPI(runtime_CLI.RuntimeAPI):
         if len(args) > 2:
             port = self.parse_int(args[1], "egress_port")
             priority = self.parse_int(args[2], "priority")
-            self.sswitch_client.set_egress_priority_queue_rate(port, priority, rate)
+            ret = self.sswitch_client.set_egress_priority_queue_rate(port, priority, rate)
         elif len(args) == 2:
             port = self.parse_int(args[1], "egress_port")
-            self.sswitch_client.set_egress_queue_rate(port, rate)
+            ret = self.sswitch_client.set_egress_queue_rate(port, rate)
         else:
-            self.sswitch_client.set_all_egress_queue_rates(rate)
+            ret = self.sswitch_client.set_all_egress_queue_rates(rate)
+        if ret != 0:
+            raise UIn_Error("Failed to set queue rate (return code {})".format(ret))
 
     @handle_bad_input
     def do_mirroring_add(self, line):

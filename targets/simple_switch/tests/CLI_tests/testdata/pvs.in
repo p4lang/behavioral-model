@@ -2,3 +2,8 @@ pvs_add MyParser.pvs16 0x0800
 pvs_get MyParser.pvs16
 pvs_remove MyParser.pvs16 0x0800
 pvs_get MyParser.pvs16
+pvs_add MyParser.pvs16 0x0001
+pvs_add MyParser.pvs16 0x0002
+pvs_add MyParser.pvs16 0x0003
+pvs_add MyParser.pvs16 0x0004
+pvs_add MyParser.pvs16 0x0005

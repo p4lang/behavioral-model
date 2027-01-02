@@ -18,6 +18,7 @@
 #include <exception>
 #include <iostream>
 #include <istream>
+#include <limits>
 #include <ostream>
 #include <set>
 #include <string>
@@ -890,9 +891,23 @@ P4Objects::init_parse_vsets(const Json::Value &cfg_root) {
     dup_id_checker.add(parse_vset_id);
     const size_t parse_vset_cbitwidth =
         cfg_parse_vset["compressed_bitwidth"].asUInt();
+    // no limit if the compiler did not provide one
+    size_t parse_vset_max_size = std::numeric_limits<size_t>::max();
+    if (cfg_parse_vset.isMember("max_size")) {
+      const Json::Value &cfg_max_size = cfg_parse_vset["max_size"];
+      if (!cfg_max_size.isUInt64() ||
+          cfg_max_size.asUInt64() > std::numeric_limits<size_t>::max()) {
+        throw json_exception(
+            EFormat() << "Invalid 'max_size' for parser value set '"
+                      << parse_vset_name << "'",
+            cfg_parse_vset);
+      }
+      parse_vset_max_size = cfg_max_size.asUInt64();
+    }
 
     std::unique_ptr<ParseVSet> vset(
-        new ParseVSet(parse_vset_name, parse_vset_id, parse_vset_cbitwidth));
+        new ParseVSet(parse_vset_name, parse_vset_id, parse_vset_cbitwidth,
+                      parse_vset_max_size));
     add_parse_vset(parse_vset_name, std::move(vset));
   }
 }
