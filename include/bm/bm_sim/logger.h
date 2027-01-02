@@ -78,6 +78,15 @@ class Logger {
     return logger;
   }
 
+  //! Returns true if the given level meets the log level, or if the backtrace
+  //! of spdlog is enabled, which also keeps messages below the log level.
+  //! BMLOG_DEBUG and BMLOG_TRACE check this before they evaluate their
+  //! arguments, which can be costly to build (e.g. a table entry as a string).
+  static bool should_log(spdlog::level::level_enum level) {
+    const auto *l = get();
+    return l->should_log(level) || l->should_backtrace();
+  }
+
   //! Set the log level. Messages with a lesser level will not be logged.
   static void set_log_level(LogLevel level);
 
@@ -116,16 +125,24 @@ class Logger {
 
 #ifdef BM_LOG_DEBUG_ON
 //! Preferred way (because can be disabled at compile time) to log a debug
-//! message. Is enabled by preprocessor BM_LOG_DEBUG_ON.
-#define BMLOG_DEBUG(...) bm::Logger::get()->debug(__VA_ARGS__);
+//! message. Is enabled by preprocessor BM_LOG_DEBUG_ON. The arguments are only
+//! evaluated if the logger accepts debug messages.
+#define BMLOG_DEBUG(...)                          \
+  (bm::Logger::should_log(::spdlog::level::debug) \
+       ? bm::Logger::get()->debug(__VA_ARGS__)    \
+       : static_cast<void>(0));
 #else
 #define BMLOG_DEBUG(...)
 #endif
 
 #ifdef BM_LOG_TRACE_ON
 //! Preferred way (because can be disabled at compile time) to log a trace
-//! message. Is enabled by preprocessor BM_LOG_TRACE_ON.
-#define BMLOG_TRACE(...) bm::Logger::get()->trace(__VA_ARGS__);
+//! message. Is enabled by preprocessor BM_LOG_TRACE_ON. The arguments are only
+//! evaluated if the logger accepts trace messages.
+#define BMLOG_TRACE(...)                          \
+  (bm::Logger::should_log(::spdlog::level::trace) \
+       ? bm::Logger::get()->trace(__VA_ARGS__)    \
+       : static_cast<void>(0));
 #else
 #define BMLOG_TRACE(...)
 #endif

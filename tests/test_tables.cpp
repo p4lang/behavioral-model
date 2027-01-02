@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <bm/bm_sim/logger.h>
 #include <bm/bm_sim/tables.h>
 
 #include <atomic>
@@ -3071,7 +3072,12 @@ class TableDeadlock : public ::testing::Test {
 
   virtual void SetUp() {
     phv_source->set_phv_factory(0, &phv_factory);
+    // so that apply_action() calls dump_entry_string_(), while it holds the
+    // table lock
+    bm::Logger::set_log_level(bm::Logger::LogLevel::DEBUG);
   }
+
+  virtual void TearDown() { bm::Logger::unset_logger(); }
 };
 
 extern bool WITH_VALGRIND;  // defined in main.cpp
