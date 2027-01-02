@@ -14,3 +14,4 @@ table_indirect_add ecmp_group 0.0.0.0/0 => 0
 table_num_entries send_frame
 table_num_entries forward
 table_num_entries ecmp_group
+mc_node_destroy abc
