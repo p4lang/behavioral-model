@@ -82,7 +82,7 @@ test_ras
 check_PROGRAMS = $(TESTS) test_all
 
 # Sources for tests
-test_actions_SOURCES         = $(common_source) test_actions.cpp
+test_actions_SOURCES         = $(common_source) test_actions.cpp register_lock_test.h
 test_checksums_SOURCES       = $(common_source) test_checksums.cpp
 test_clock_SOURCES           = $(common_source) test_clock.cpp
 test_expressions_SOURCES     = $(common_source) test_expressions.cpp
@@ -90,7 +90,7 @@ test_conditionals_SOURCES    = $(common_source) test_conditionals.cpp
 test_data_SOURCES            = $(common_source) test_data.cpp
 test_handle_mgr_SOURCES      = $(common_source) test_handle_mgr.cpp
 test_p4objects_SOURCES       = $(common_source) test_p4objects.cpp
-test_parser_SOURCES          = $(common_source) test_parser.cpp
+test_parser_SOURCES          = $(common_source) test_parser.cpp register_lock_test.h
 test_phv_SOURCES             = $(common_source) test_phv.cpp
 test_queue_SOURCES           = $(common_source) test_queue.cpp
 test_queueing_SOURCES        = $(common_source) test_queueing.cpp
