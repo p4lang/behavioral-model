@@ -55,6 +55,16 @@ class SwitchTest : public Switch {
   }
 };
 
+class SwitchWContextsTest : public SwitchWContexts {
+ public:
+  explicit SwitchWContextsTest(size_t nb_cxts)
+      : SwitchWContexts(nb_cxts, true /* enable_swap */) { }
+
+  int receive_(port_t, const char *, int) override { return 0; }
+
+  void start_and_return_() override { }
+};
+
 // dummy DevMgrIface implementation for testing
 class MyDevMgr : public DevMgrIface {
  public:
@@ -290,6 +300,78 @@ TEST(Switch, DirectMeterColorMap) {
             sw.load_new_config(config_buffer.str()));
   ASSERT_EQ(RuntimeInterface::ErrorCode::SUCCESS, sw.swap_configs());
   EXPECT_EQ(1, get_color(&sw));
+}
+
+// An unknown primitive is found before the learning engine is created, an
+// unknown header in a learning list after that.
+const char *const invalid_configs[] = {
+  R"({"actions": [{"name": "a", "id": 0, "runtime_data": [], "primitives": [
+        {"op": "no_such_primitive", "parameters": []}]}]})",
+  R"({"learn_lists": [{"id": 1, "name": "l", "elements": [
+        {"type": "field", "value": ["no_such_header", "f"]}]}]})"
+};
+
+// The switch keeps its config if the new one cannot be initialized.
+TEST(Switch, LoadInvalidConfig) {
+  using ErrorCode = RuntimeInterface::ErrorCode;
+  fs::path config_path = fs::path(TESTDATADIR) / fs::path("serialize.json");
+  std::stringstream config_buffer;
+  config_buffer << std::ifstream(config_path.string()).rdbuf();
+  const std::string config = config_buffer.str();
+
+  SwitchWContextsTest sw(2);
+  ASSERT_EQ(0, sw.init_objects(config_path.string(), 0, nullptr));
+
+  auto add_entries = [&sw] {
+    for (cxt_id_t cxt_id = 0; cxt_id < 2; cxt_id++) {
+      entry_handle_t handle;
+      EXPECT_EQ(MatchErrorCode::SUCCESS,
+                sw.mt_add_entry(cxt_id, "ipv4_lpm",
+                                {MatchKeyParam(MatchKeyParam::Type::LPM,
+                                               std::string(4, '\x0a'), 32)},
+                                "_drop", ActionData(), &handle));
+    }
+  };
+  auto check_num_entries = [&sw](size_t expected) {
+    for (cxt_id_t cxt_id = 0; cxt_id < 2; cxt_id++) {
+      size_t num_entries;
+      EXPECT_EQ(MatchErrorCode::SUCCESS,
+                sw.mt_get_num_entries(cxt_id, "ipv4_lpm", &num_entries));
+      EXPECT_EQ(expected, num_entries);
+    }
+  };
+
+  for (const char *invalid_config : invalid_configs) {
+    add_entries();
+    ASSERT_EQ(ErrorCode::INVALID_CONFIG, sw.load_new_config(invalid_config));
+    EXPECT_EQ(config, sw.get_config());
+    ASSERT_EQ(ErrorCode::NO_ONGOING_SWAP, sw.swap_configs());
+    check_num_entries(1);
+    EXPECT_EQ(ErrorCode::SUCCESS, sw.reset_state());
+    check_num_entries(0);
+  }
+
+  // a valid config can still be loaded and swapped in
+  add_entries();
+  ASSERT_EQ(ErrorCode::SUCCESS, sw.load_new_config(config));
+  check_num_entries(0);
+  ASSERT_EQ(ErrorCode::SUCCESS, sw.swap_configs());
+  EXPECT_EQ(ErrorCode::NO_ONGOING_SWAP, sw.swap_configs());
+  add_entries();
+  check_num_entries(1);
+}
+
+// Same for a switch that was started without a config.
+TEST(Switch, LoadInvalidFirstConfig) {
+  using ErrorCode = RuntimeInterface::ErrorCode;
+  SwitchWContextsTest sw(1);
+  ASSERT_EQ(0, sw.init_objects_empty(0, nullptr));
+  for (const char *invalid_config : invalid_configs) {
+    ASSERT_EQ(ErrorCode::INVALID_CONFIG, sw.load_new_config(invalid_config));
+    EXPECT_EQ(ErrorCode::SUCCESS, sw.reset_state());
+  }
+  ASSERT_EQ(ErrorCode::SUCCESS, sw.load_new_config("{}"));
+  EXPECT_EQ(ErrorCode::SUCCESS, sw.swap_configs());
 }
 
 // that's the best place I could find for this test...

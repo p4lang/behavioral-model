@@ -129,7 +129,8 @@ exception InvalidCounterOperation {
 enum SwapOperationErrorCode {
   CONFIG_SWAP_DISABLED = 1,
   ONGOING_SWAP = 2,
-  NO_ONGOING_SWAP = 3
+  NO_ONGOING_SWAP = 3,
+  INVALID_CONFIG = 4
 }
 
 exception InvalidSwapOperation {

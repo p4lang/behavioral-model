@@ -2367,6 +2367,8 @@ P4Objects::set_direct_meter_color_map(
 
 void
 P4Objects::reset_state() {
+  // no config yet, e.g. with --no-p4
+  if (!learn_engine) return;
   // TODO(antonin): is this robust?
   for (const auto &e : match_action_tables_map) {
     e.second->get_match_table()->reset_state();

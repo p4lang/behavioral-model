@@ -35,7 +35,8 @@ class RuntimeInterface {
     SUCCESS = 0,
     CONFIG_SWAP_DISABLED,
     ONGOING_SWAP,
-    NO_ONGOING_SWAP
+    NO_ONGOING_SWAP,
+    INVALID_CONFIG
   };
 
  public:

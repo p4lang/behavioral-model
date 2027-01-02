@@ -470,6 +470,8 @@ class Context final {
                      std::set<header_field_pair>(),
                    const ForceArith &arith_objects = ForceArith());
 
+  //! If the new config cannot be initialized, keeps the current one and returns
+  //! INVALID_CONFIG.
   ErrorCode load_new_config(
       std::istream *is,
       LookupStructureFactory * lookup_factory,
@@ -497,6 +499,11 @@ class Context final {
   ErrorCodeMap get_error_codes() const;
 
   void send_swap_status_notification(SwapStatus status);
+
+  int init_p4objects(P4Objects *objects, std::istream *is,
+                     LookupStructureFactory *lookup_factory,
+                     const std::set<header_field_pair> &required_fields,
+                     const ForceArith &arith_objects) const;
 
  private:  // data members
   cxt_id_t cxt_id{};
