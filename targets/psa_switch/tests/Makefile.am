@@ -41,5 +41,7 @@ test_resubmit.cpp \
 test_register_bounds.cpp
 
 EXTRA_DIST = \
+testdata/psa-resubmit-headers.p4 \
+testdata/psa-resubmit-headers.json \
 testdata/psa-resubmit-port.p4 \
 testdata/psa-resubmit-port.json
