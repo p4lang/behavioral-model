@@ -1859,6 +1859,42 @@ TEST_F(TableIndirectWS, GetEntries) {
   ASSERT_EQ(0u, e2.time_since_hit_ms);
 }
 
+// After a reset, the old groups are gone and handles are given out from the
+// start again.
+TEST_F(TableIndirectWS, ResetState) {
+  MatchErrorCode rc;
+  grp_hdl_t grp_1, grp_2, new_grp;
+  mbr_hdl_t mbr;
+  ActionProfile::Group group;
+
+  rc = action_profile.create_group(&grp_1);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  rc = action_profile.create_group(&grp_2);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+
+  action_profile.reset_state();
+
+  rc = action_profile.get_group(grp_1, &group);
+  ASSERT_EQ(MatchErrorCode::INVALID_GRP_HANDLE, rc);
+  rc = action_profile.get_group(grp_2, &group);
+  ASSERT_EQ(MatchErrorCode::INVALID_GRP_HANDLE, rc);
+  ASSERT_TRUE(action_profile.get_groups().empty());
+
+  rc = action_profile.create_group(&new_grp);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  ASSERT_EQ(grp_1, new_grp);
+  rc = add_member(666u, &mbr);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+  rc = action_profile.add_member_to_group(mbr, new_grp);
+  ASSERT_EQ(MatchErrorCode::SUCCESS, rc);
+
+  const auto groups = action_profile.get_groups();
+  ASSERT_EQ(1u, groups.size());
+  ASSERT_EQ(new_grp, groups[0].grp);
+  ASSERT_EQ(1u, groups[0].mbr_handles.size());
+  ASSERT_EQ(mbr, groups[0].mbr_handles[0]);
+}
+
 TEST_F(TableIndirectWS, DefaultGroup) {
   MatchErrorCode rc;
   grp_hdl_t grp;
