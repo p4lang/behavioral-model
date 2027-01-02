@@ -16,6 +16,7 @@
 #include <bm/bm_sim/phv_source.h>
 
 #include <chrono>
+#include <thread>
 #include <vector>
 
 using namespace bm;
@@ -190,4 +191,23 @@ TEST_F(MetersTest, trTCMPreColorTokens) {
   ASSERT_EQ(GREEN, meter_2.execute(pkt, GREEN, t));
   // the YELLOW and GREEN packets used up the peak bucket
   ASSERT_EQ(RED, meter_2.execute(pkt, GREEN, t));
+}
+
+// The control plane changes the rates of a meter while a packet thread executes
+// it. Built with -fsanitize=thread, this test can expose an access to the state
+// of the meter without its lock.
+TEST_F(MetersTest, UpdateRatesWhileExecuting) {
+  static constexpr int kIterations = 1000;
+  Meter meter(MeterType::PACKETS, 1);
+  Packet pkt = get_pkt(128);
+  int errors = 0;  // read after control has ended
+  std::thread control([&] {
+    for (int i = 0; i < kIterations; i++) {
+      if (meter.set_rates({{0.000002, 3}}) != Meter::SUCCESS) errors++;
+      if (meter.reset_rates() != Meter::SUCCESS) errors++;
+    }
+  });
+  for (int i = 0; i < kIterations; i++) EXPECT_GE(1u, meter.execute(pkt));
+  control.join();
+  EXPECT_EQ(0, errors);
 }
