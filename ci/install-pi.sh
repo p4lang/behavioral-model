@@ -6,11 +6,18 @@
 
 set -e
 
-git clone --depth 1 https://github.com/p4lang/PI.git
+# Temporary pin to PR p4lang/PI#721 for cross-repo CI verification
+git clone https://github.com/harshitgupta62/PI.git
 cd PI
+git checkout 78f11096256f02fac59799e761e9bb68b988322e
 git submodule update --init --recursive
 
-./autogen.sh
-./configure --with-proto --without-internal-rpc --without-cli --without-bmv2
-make -j"$(nproc)"
-sudo make install
+cmake -S . -B build \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DPI_WITH_PROTO=ON \
+  -DPI_WITH_BMV2=OFF \
+  -DPI_ENABLE_TESTS=OFF \
+  -DPI_ENABLE_EXAMPLES=OFF
+cmake --build build -j"$(nproc)"
+sudo cmake --install build
+sudo ldconfig

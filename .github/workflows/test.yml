@@ -161,6 +161,8 @@ jobs:
         make -j$(nproc)
     - name: Run tests
       run: cd build && ctest -j$(nproc) --output-on-failure
+    - name: Run simple_switch_grpc tests
+      run: ctest --test-dir build -C run_solo -j1 --no-tests=error -R '^simple_switch_grpc/' --output-on-failure
     - name: Install
       if: ${{ matrix.run_install }}
       run: cd build && sudo cmake --build . --target install

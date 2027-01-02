@@ -27,6 +27,7 @@ add_library(bmpi STATIC
 
 target_include_directories(bmpi PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}
+  $<TARGET_PROPERTY:PI::pi,INTERFACE_INCLUDE_DIRECTORIES>
 )
 
 # FIXME: remove the redundant moves

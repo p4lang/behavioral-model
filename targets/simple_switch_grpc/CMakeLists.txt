@@ -69,11 +69,14 @@ pkg_check_modules(GRPCPP REQUIRED grpc++)
 
 target_link_libraries(simple_switch_grpc PRIVATE
   simpleswitchgrpc
-  pifeproto
-  pigrpcserver
-  pi
-  pip4info
-  piprotobuf
+  PI::pifeproto
+  PI::pigrpcserver
+  PI::pi
+  $<$<PLATFORM_ID:Linux>:-Wl,--whole-archive>
+  bmpi
+  $<$<PLATFORM_ID:Linux>:-Wl,--no-whole-archive>
+  PI::pip4info
+  PI::piprotobuf
   ${PROTOBUF_LIBRARIES}
   ${GRPCPP_LIBRARIES}
 )
