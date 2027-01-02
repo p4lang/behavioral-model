@@ -1839,7 +1839,7 @@ class RuntimeAPI(cmd.Cmd):
         self.check_has_pre()
         args = line.split()
         self.exactly_n_args(args, 1)
-        l1_hdl = int(line.split()[0])
+        l1_hdl = self.get_node_handle(args[0])
         print("Destroying node", l1_hdl)
         self.mc_client.bm_mc_node_destroy(0, l1_hdl)
 
