@@ -6,6 +6,8 @@ path = [
     "testdata/set_toeplitz_hash_key.out",
     "testdata/bad_values.in",
     "testdata/bad_values.out",
+    "testdata/direct_counter.in",
+    "testdata/direct_counter.out",
     "testdata/table_modify.in",
     "testdata/table_modify.out",
 ]

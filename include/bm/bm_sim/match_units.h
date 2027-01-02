@@ -285,6 +285,8 @@ class MatchUnitAbstract_ {
 
   void reset_counters();
 
+  void set_count_on_hit(bool v) { count_on_hit = v; }
+
   void set_direct_meters(MeterArray *meter_array);
 
   Meter &get_meter(entry_handle_t handle);
@@ -335,6 +337,7 @@ class MatchUnitAbstract_ {
   HandleMgr handles{};
   MatchKeyBuilder match_key_builder;
   std::vector<MatchUnit::EntryMeta> entry_meta{};
+  bool count_on_hit{true};
   // non-owning pointer, the meter array still belongs to P4Objects
   MeterArray *direct_meters{nullptr};
 };

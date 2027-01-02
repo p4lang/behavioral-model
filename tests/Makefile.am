@@ -175,6 +175,7 @@ testdata/serialize.json \
 testdata/runtime_iface.p4 \
 testdata/runtime_iface.json \
 testdata/one_header.json \
+testdata/direct_counter.json \
 testdata/parse_vset.p4 \
 testdata/parse_vset.json \
 testdata/header_stack.p4 \

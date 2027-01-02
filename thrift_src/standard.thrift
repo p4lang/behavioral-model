@@ -515,6 +515,17 @@ service Standard {
     4:BmCounterValue value
   ) throws (1:InvalidTableOperation ouch),
 
+  BmCounterValue bm_mt_read_default_entry_counter(
+    1:i32 cxt_id,
+    2:string table_name
+  ) throws (1:InvalidTableOperation ouch),
+
+  void bm_mt_write_default_entry_counter(
+    1:i32 cxt_id,
+    2:string table_name,
+    3:BmCounterValue value
+  ) throws (1:InvalidTableOperation ouch),
+
   void bm_mt_set_meter_rates(
     1:i32 cxt_id,
     2:string table_name,

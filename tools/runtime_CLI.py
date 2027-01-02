@@ -2021,45 +2021,54 @@ class RuntimeAPI(cmd.Cmd):
     def _complete_meters(self, text):
         return self._complete_res(METER_ARRAYS, text)
 
+    def _parse_counter_index(self, counter, index):
+        """Returns None for the default entry of the table of a direct counter,
+        an integer otherwise."""
+        if index == "default":
+            if not counter.is_direct:
+                raise UIn_Error("Only direct counters have a default entry")
+            return None
+        try:
+            return int(index)
+        except Exception:
+            raise UIn_Error("Bad format for index")
+
     @handle_bad_input
     def do_counter_read(self, line):
-        "Read counter value: counter_read <name> <index>"
+        "Read counter value: counter_read <name> <index>|default"
         args = line.split()
         self.exactly_n_args(args, 2)
         counter_name = args[0]
         counter = self.get_res("counter", counter_name, ResType.counter_array)
-        index = args[1]
-        try:
-            index = int(index)
-        except Exception:
-            raise UIn_Error("Bad format for index")
+        index = self._parse_counter_index(counter, args[1])
         if counter.is_direct:
             table_name = counter.binding
             print("this is the direct counter for table", table_name)
             # index = index & 0xffffffff
-            value = self.client.bm_mt_read_counter(0, table_name, index)
+            if index is None:
+                value = self.client.bm_mt_read_default_entry_counter(
+                    0, table_name)
+            else:
+                value = self.client.bm_mt_read_counter(0, table_name, index)
         else:
             value = self.client.bm_counter_read(0, counter.name, index)
-        print("%s[%d]= (%d bytes, %d packets)" %
-              (counter_name, index, value.bytes, value.packets))
+        print("%s[%s]= (%d bytes, %d packets)" %
+              (counter_name, "default" if index is None else index,
+               value.bytes, value.packets))
 
     def complete_counter_read(self, text, line, start_index, end_index):
         return self._complete_counters(text)
 
     @handle_bad_input
     def do_counter_write(self, line):
-        "Write counter value: counter_write <name> <index> <packets> <bytes>"
+        "Write counter value: counter_write <name> <index>|default <packets> <bytes>"
         args = line.split()
         self.exactly_n_args(args, 4)
         counter_name = args[0]
         counter = self.get_res("counter", counter_name, ResType.counter_array)
-        index = args[1]
+        index = self._parse_counter_index(counter, args[1])
         pkts = args[2]
         byts = args[3]
-        try:
-            index = int(index)
-        except Exception:
-            raise UIn_Error("Bad format for index")
         try:
             pkts = int(pkts)
         except Exception:
@@ -2071,12 +2080,17 @@ class RuntimeAPI(cmd.Cmd):
         if counter.is_direct:
             table_name = counter.binding
             print("writing to direct counter for table", table_name)
-            value = self.client.bm_mt_write_counter(
-                0, table_name, index, BmCounterValue(bytes=byts, packets=pkts))
+            value = BmCounterValue(bytes=byts, packets=pkts)
+            if index is None:
+                self.client.bm_mt_write_default_entry_counter(
+                    0, table_name, value)
+            else:
+                self.client.bm_mt_write_counter(0, table_name, index, value)
         else:
             self.client.bm_counter_write(
                 0, counter_name, index, BmCounterValue(bytes=byts, packets=pkts))
-        print("%s[%d] has been updated" % (counter_name, index))
+        print("%s[%s] has been updated" %
+              (counter_name, "default" if index is None else index))
 
     def complete_counter_write(self, text, line, start_index, end_index):
         return self._complete_counters(text)

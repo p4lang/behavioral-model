@@ -177,6 +177,9 @@ PsaSwitch::PsaSwitch(bool enable_swap)
   // direct meter is written by the table.
   set_direct_meter_color_map({1, 2, 0});
 
+  // In PSA, a direct counter is only updated when the action calls count().
+  set_count_on_hit(false);
+
   import_primitives();
   import_counters();
   import_meters();

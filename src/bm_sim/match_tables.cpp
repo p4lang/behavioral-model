@@ -129,7 +129,15 @@ MatchTableAbstract::apply_action(Packet *pkt) {
 
   BMLOG_DEBUG_PKT(*pkt, "Action entry is {}", fmt::streamed(action_entry));
 
+  // we're holding the lock, so the counter stays valid during the action
+  Counter *counter = nullptr;
+  if (with_counters) {
+    counter = hit ? &match_unit_->get_entry_meta(handle).counter
+                  : &default_entry_counter;
+  }
+  pkt->set_direct_counter(counter);
   action_entry.action_fn(pkt);
+  pkt->set_direct_counter(nullptr);
 
   return next_node;
 }
@@ -138,6 +146,7 @@ void
 MatchTableAbstract::reset_state(bool reset_default_entry) {
   auto lock = lock_write();
   reset_state_(reset_default_entry);
+  if (reset_default_entry) default_entry_counter.reset_counter();
 }
 
 void
@@ -229,6 +238,12 @@ MatchTableAbstract::set_direct_meter_color_map(
   meter_color_map = color_map;
 }
 
+void
+MatchTableAbstract::set_count_on_hit(bool count_on_hit) {
+  auto lock = lock_write();
+  match_unit_->set_count_on_hit(count_on_hit);
+}
+
 MatchErrorCode
 MatchTableAbstract::query_counters(entry_handle_t handle,
                                    counter_value_t *bytes,
@@ -247,7 +262,7 @@ MatchErrorCode
 MatchTableAbstract::reset_counters() {
   if (!with_counters) return MatchErrorCode::COUNTERS_DISABLED;
   match_unit_->reset_counters();
-  return MatchErrorCode::SUCCESS;
+  return write_default_entry_counters(0, 0);
 }
 
 MatchErrorCode
@@ -260,6 +275,24 @@ MatchTableAbstract::write_counters(entry_handle_t handle,
   MatchUnit::EntryMeta &meta = match_unit_->get_entry_meta(handle);
   // should I hide counter implementation more?
   meta.counter.write_counter(bytes, packets);
+  return MatchErrorCode::SUCCESS;
+}
+
+MatchErrorCode
+MatchTableAbstract::query_default_entry_counters(
+    counter_value_t *bytes, counter_value_t *packets) const {
+  auto lock = lock_read();
+  if (!with_counters) return MatchErrorCode::COUNTERS_DISABLED;
+  default_entry_counter.query_counter(bytes, packets);
+  return MatchErrorCode::SUCCESS;
+}
+
+MatchErrorCode
+MatchTableAbstract::write_default_entry_counters(counter_value_t bytes,
+                                                 counter_value_t packets) {
+  auto lock = lock_write();
+  if (!with_counters) return MatchErrorCode::COUNTERS_DISABLED;
+  default_entry_counter.write_counter(bytes, packets);
   return MatchErrorCode::SUCCESS;
 }
 

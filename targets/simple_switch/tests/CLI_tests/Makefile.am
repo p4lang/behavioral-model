@@ -13,7 +13,8 @@ mc_dump.test \
 pvs.test \
 table_modify.test \
 set_toeplitz_hash_key.test \
-bad_values.test
+bad_values.test \
+direct_counter.test
 
 # run_one_test.py.in included by default
 # note that we do not distribute the P4 files on purpose (there is no point),
@@ -49,4 +50,7 @@ testdata/set_toeplitz_hash_key.in \
 testdata/set_toeplitz_hash_key.out \
 bad_values.test \
 testdata/bad_values.in \
-testdata/bad_values.out
+testdata/bad_values.out \
+direct_counter.test \
+testdata/direct_counter.in \
+testdata/direct_counter.out

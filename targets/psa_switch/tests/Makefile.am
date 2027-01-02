@@ -8,7 +8,8 @@ AM_CPPFLAGS += \
 -isystem $(top_srcdir)/third_party/gtest/include \
 -I$(srcdir)/.. \
 -I$(srcdir)/ \
--DTESTDATADIR=\"$(srcdir)/testdata\"
+-DTESTDATADIR=\"$(srcdir)/testdata\" \
+-DBMSIM_TESTDATADIR=\"$(top_srcdir)/tests/testdata\"
 LDADD = $(builddir)/../libpsaswitch.la \
 $(top_builddir)/third_party/gtest/libgtest.la \
 $(top_builddir)/src/bm_apps/libbmapps.la
@@ -20,7 +21,8 @@ test_hash \
 test_meter_counter_bounds \
 test_meter_color_aware \
 test_resubmit \
-test_register_bounds
+test_register_bounds \
+test_direct_counter
 
 check_PROGRAMS = $(TESTS) test_all
 
@@ -31,6 +33,7 @@ test_meter_counter_bounds_SOURCES = $(common_source) test_meter_counter_bounds.c
 test_meter_color_aware_SOURCES = $(common_source) test_meter_color_aware.cpp
 test_resubmit_SOURCES = $(common_source) test_resubmit.cpp
 test_register_bounds_SOURCES = $(common_source) test_register_bounds.cpp
+test_direct_counter_SOURCES = $(common_source) test_direct_counter.cpp
 
 test_all_SOURCES = $(common_source) \
 test_internet_checksum.cpp \
@@ -38,7 +41,8 @@ test_hash.cpp \
 test_meter_counter_bounds.cpp \
 test_meter_color_aware.cpp \
 test_resubmit.cpp \
-test_register_bounds.cpp
+test_register_bounds.cpp \
+test_direct_counter.cpp
 
 EXTRA_DIST = \
 testdata/psa-resubmit-port.p4 \

@@ -386,6 +386,28 @@ Context::mt_write_counters(const std::string &table_name,
 }
 
 MatchErrorCode
+Context::mt_read_default_entry_counters(
+    const std::string &table_name,
+    MatchTableAbstract::counter_value_t *bytes,
+    MatchTableAbstract::counter_value_t *packets) {
+  std::shared_lock<std::shared_mutex> lock(request_mutex);
+  auto abstract_table = p4objects_rt->get_abstract_match_table_rt(table_name);
+  if (!abstract_table) return MatchErrorCode::INVALID_TABLE_NAME;
+  return abstract_table->query_default_entry_counters(bytes, packets);
+}
+
+MatchErrorCode
+Context::mt_write_default_entry_counters(
+    const std::string &table_name,
+    MatchTableAbstract::counter_value_t bytes,
+    MatchTableAbstract::counter_value_t packets) {
+  std::shared_lock<std::shared_mutex> lock(request_mutex);
+  auto abstract_table = p4objects_rt->get_abstract_match_table_rt(table_name);
+  if (!abstract_table) return MatchErrorCode::INVALID_TABLE_NAME;
+  return abstract_table->write_default_entry_counters(bytes, packets);
+}
+
+MatchErrorCode
 Context::mt_set_meter_rates(const std::string &table_name,
                             entry_handle_t handle,
                             const std::vector<Meter::rate_config_t> &configs) {
@@ -791,6 +813,11 @@ Context::set_direct_meter_color_map(
   direct_meter_color_map = color_map;
 }
 
+void
+Context::set_count_on_hit(bool v) {
+  count_on_hit = v;
+}
+
 int
 Context::init_objects(std::istream *is,
                       LookupStructureFactory *lookup_factory,
@@ -804,6 +831,7 @@ Context::init_objects(std::istream *is,
   if (force_arith)
     get_phv_factory().enable_all_arith();
   p4objects_rt->set_direct_meter_color_map(direct_meter_color_map);
+  p4objects_rt->set_count_on_hit(count_on_hit);
   return 0;
 }
 

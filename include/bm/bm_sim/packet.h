@@ -37,6 +37,8 @@
 
 namespace bm {
 
+class Counter;
+
 #ifdef BM_PACKET_TRACE_ON
 class PacketTraceContext;
 #endif
@@ -240,6 +242,12 @@ class Packet final {
   //! Packet::INVALID_ENTRY_INDEX if lookup was a miss.
   size_t get_entry_index() const { return entry_index; }
 
+  void set_direct_counter(Counter *counter) { direct_counter = counter; }
+  //! While a match table executes an action, get the direct counter of the
+  //! matched entry, or of the default entry if the lookup was a miss. Returns
+  //! nullptr if the table has no direct counters, and outside of an action.
+  Counter *get_direct_counter() const { return direct_counter; }
+
   void set_error_code(const ErrorCode &code) { error_code = code; }
   //! Get the error code for this Packet, as set by the most recent Parser
   //! object the packet went through. For most packets, this error code should
@@ -384,6 +392,9 @@ class Packet final {
   // Used to store the index of the entry returned by the last match table
   // lookup; INVALID_ENTRY_INDEX if lookup was a miss.
   size_t entry_index{INVALID_ENTRY_INDEX};
+
+  // non-owning pointer, only set while a match table executes an action
+  Counter *direct_counter{nullptr};
 
   ErrorCode error_code{ErrorCode::make_invalid()};
 

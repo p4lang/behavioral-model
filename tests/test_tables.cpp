@@ -743,6 +743,113 @@ TYPED_TEST(TableSizeTwo, CountersReset) {
   ASSERT_EQ(0u, counter_bytes);
 }
 
+// By default a hit increments the counter. With set_count_on_hit(false), only
+// the calls to the primitive count_direct do.
+TYPED_TEST(TableSizeTwo, CountDirect) {
+  const std::string key_ = "\x0a\xba";
+  auto count_direct =
+      ActionOpcodesMap::get_instance()->get_primitive("count_direct");
+  ASSERT_NE(nullptr, count_direct);
+  ActionFn count_twice("count_twice", this->action_id, 0);
+  count_twice.push_back_primitive(count_direct.get());
+  count_twice.push_back_primitive(count_direct.get());
+
+  entry_handle_t handle;
+  ASSERT_EQ(MatchErrorCode::SUCCESS, this->add_entry(key_, &handle));
+
+  using Value = std::pair<uint64_t, uint64_t>;  // bytes, packets
+  auto entry_counter = [this, &handle]() {
+    Value v;
+    EXPECT_EQ(MatchErrorCode::SUCCESS,
+              this->table->query_counters(handle, &v.first, &v.second));
+    return v;
+  };
+  auto default_entry_counter = [this]() {
+    Value v;
+    EXPECT_EQ(MatchErrorCode::SUCCESS,
+              this->table->query_default_entry_counters(&v.first, &v.second));
+    return v;
+  };
+
+  Packet pkt = this->get_pkt(64);
+  Field &f = pkt.get_phv()->get_field(this->testHeader1, 0);
+  auto apply = [this, &pkt, &f](const char *v) {
+    f.set(v);
+    this->table->apply_action(&pkt);
+    // the counter is only available to the action
+    EXPECT_EQ(nullptr, pkt.get_direct_counter());
+  };
+  auto hit = [&apply]() { apply("0xaba"); };
+  auto miss = [&apply]() { apply("0xcba"); };
+
+  // counted by the table: every hit, no miss
+  hit();
+  miss();
+  EXPECT_EQ(Value(64, 1), entry_counter());
+  EXPECT_EQ(Value(0, 0), default_entry_counter());
+
+  this->table->set_count_on_hit(false);
+
+  // an action which does not count
+  hit();
+  EXPECT_EQ(Value(64, 1), entry_counter());
+
+  // an action which counts twice; modifying an entry keeps its counter
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            this->table->modify_entry(handle, &count_twice, ActionData()));
+  hit();
+  EXPECT_EQ(Value(192, 3), entry_counter());
+  EXPECT_EQ(Value(0, 0), default_entry_counter());
+
+  // a default action which counts twice
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            this->table->set_default_action(&count_twice, ActionData()));
+  miss();
+  EXPECT_EQ(Value(128, 2), default_entry_counter());
+  EXPECT_EQ(Value(192, 3), entry_counter());
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            this->table->write_default_entry_counters(1000, 10));
+  miss();
+  EXPECT_EQ(Value(1128, 12), default_entry_counter());
+
+  ASSERT_EQ(MatchErrorCode::SUCCESS, this->table->reset_counters());
+  EXPECT_EQ(Value(0, 0), entry_counter());
+  EXPECT_EQ(Value(0, 0), default_entry_counter());
+
+  // reset_state() only resets the counter if it also resets the default entry
+  miss();
+  this->table->reset_state(false);
+  EXPECT_EQ(Value(128, 2), default_entry_counter());
+  this->table->reset_state(true);
+  EXPECT_EQ(Value(0, 0), default_entry_counter());
+}
+
+// A table without direct counters
+TYPED_TEST(TableSizeTwo, CountDirectDisabled) {
+  auto count_direct =
+      ActionOpcodesMap::get_instance()->get_primitive("count_direct");
+  ActionFn count("count", this->action_id, 0);
+  count.push_back_primitive(count_direct.get());
+  auto &table = this->table_w_valid;
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            table->set_default_action(&count, ActionData()));
+
+  Packet pkt = this->get_pkt(64);
+  // the action gets no counter, not even one which was left on the packet
+  Counter counter;
+  pkt.set_direct_counter(&counter);
+  table->apply_action(&pkt);  // logs an error
+
+  uint64_t bytes, packets;
+  counter.query_counter(&bytes, &packets);
+  EXPECT_EQ(0u, packets);
+  EXPECT_EQ(MatchErrorCode::COUNTERS_DISABLED,
+            table->query_default_entry_counters(&bytes, &packets));
+  EXPECT_EQ(MatchErrorCode::COUNTERS_DISABLED,
+            table->write_default_entry_counters(0, 0));
+}
+
 TYPED_TEST(TableSizeTwo, Meters) {
   std::string key_ = "\x0a\xba";
   ByteContainer key("0x0aba");
@@ -1287,6 +1394,40 @@ TEST_F(TableIndirect, LookupEntry) {
   f.set("0xaba");
   lookup(pkt, &hit, &lookup_handle);
   ASSERT_FALSE(hit);
+}
+
+// The counters belong to the entries of the table, not to the members.
+TEST_F(TableIndirect, CountDirect) {
+  auto count_direct =
+      ActionOpcodesMap::get_instance()->get_primitive("count_direct");
+  ActionFn count("count", 0, 0);
+  count.push_back_primitive(count_direct.get());
+  mbr_hdl_t mbr;
+  entry_handle_t handle_1, handle_2;
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            action_profile.add_member(&count, ActionData(), &mbr));
+  ASSERT_EQ(MatchErrorCode::SUCCESS, add_entry("\x0a\xba", mbr, &handle_1));
+  ASSERT_EQ(MatchErrorCode::SUCCESS, add_entry("\x0a\xbb", mbr, &handle_2));
+  ASSERT_EQ(MatchErrorCode::SUCCESS, table->set_default_member(mbr));
+  table->set_count_on_hit(false);
+
+  Packet pkt = get_pkt(64);
+  Field &f = pkt.get_phv()->get_field(testHeader1, 0);
+  for (const char *v : {"0xabb", "0xabc", "0xabc"}) {  // one hit, two misses
+    f.set(v);
+    table->apply_action(&pkt);
+  }
+
+  uint64_t bytes, packets;
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            table->query_counters(handle_1, &bytes, &packets));
+  EXPECT_EQ(0u, packets);
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            table->query_counters(handle_2, &bytes, &packets));
+  EXPECT_EQ(1u, packets);
+  ASSERT_EQ(MatchErrorCode::SUCCESS,
+            table->query_default_entry_counters(&bytes, &packets));
+  EXPECT_EQ(2u, packets);
 }
 
 // this test can probbaly be improved quite a lot by set a default member

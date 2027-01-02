@@ -226,6 +226,20 @@ class RuntimeInterface {
                     MatchTableAbstract::counter_value_t packets) = 0;
 
   virtual MatchErrorCode
+  mt_read_default_entry_counters(
+      cxt_id_t cxt_id,
+      const std::string &table_name,
+      MatchTableAbstract::counter_value_t *bytes,
+      MatchTableAbstract::counter_value_t *packets) = 0;
+
+  virtual MatchErrorCode
+  mt_write_default_entry_counters(
+      cxt_id_t cxt_id,
+      const std::string &table_name,
+      MatchTableAbstract::counter_value_t bytes,
+      MatchTableAbstract::counter_value_t packets) = 0;
+
+  virtual MatchErrorCode
   mt_set_meter_rates(cxt_id_t cxt_id,
                      const std::string &table_name,
                      entry_handle_t handle,

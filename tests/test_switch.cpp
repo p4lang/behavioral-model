@@ -292,6 +292,67 @@ TEST(Switch, DirectMeterColorMap) {
   EXPECT_EQ(1, get_color(&sw));
 }
 
+// set_count_on_hit() is used for the first configuration and for the next ones.
+TEST(Switch, CountOnHit) {
+  fs::path config_path =
+      fs::path(TESTDATADIR) / fs::path("direct_counter.json");
+  std::stringstream config_buffer;
+  config_buffer << std::ifstream(config_path.string()).rdbuf();
+
+  // checks the number of packets counted for a hit on an entry whose action
+  // calls count_direct 0, 1 and 2 times, and for a miss with a default action
+  // which calls it once
+  auto check = [](SwitchTest *sw, const std::vector<uint64_t> &hits,
+                  uint64_t miss) {
+    uint64_t bytes, packets;
+    Packet pkt = sw->new_packet(0, 0, 0, 128, PacketBuffer(256));
+    auto &f = pkt.get_phv()->get_field("meta.f");
+    for (size_t i = 0; i < hits.size(); i++) {
+      entry_handle_t handle;
+      const std::string key({'\0', static_cast<char>(i)});
+      ASSERT_EQ(MatchErrorCode::SUCCESS,
+                sw->mt_add_entry(
+                    0, "t", {MatchKeyParam(MatchKeyParam::Type::EXACT, key)},
+                    "count_" + std::to_string(i), ActionData(), &handle));
+      f.set(i);
+      sw->get_pipeline("ingress")->apply(&pkt);
+      ASSERT_EQ(MatchErrorCode::SUCCESS,
+                sw->mt_read_counters(0, "t", handle, &bytes, &packets));
+      EXPECT_EQ(hits[i], packets);
+      EXPECT_EQ(128 * hits[i], bytes);
+    }
+    ASSERT_EQ(MatchErrorCode::SUCCESS,
+              sw->mt_set_default_action(0, "t", "count_1", ActionData()));
+    f.set(hits.size());
+    sw->get_pipeline("ingress")->apply(&pkt);
+    ASSERT_EQ(MatchErrorCode::SUCCESS,
+              sw->mt_read_default_entry_counters(0, "t", &bytes, &packets));
+    EXPECT_EQ(miss, packets);
+    EXPECT_EQ(128 * miss, bytes);
+  };
+
+  SwitchTest sw_default;
+  ASSERT_EQ(0, sw_default.init_objects(config_path.string(), 0, nullptr));
+  check(&sw_default, {1, 2, 3}, 1);
+
+  SwitchTest sw;
+  sw.enable_config_swap();
+  sw.set_count_on_hit(false);
+  ASSERT_EQ(0, sw.init_objects(config_path.string(), 0, nullptr));
+  check(&sw, {0, 1, 2}, 1);
+
+  ASSERT_EQ(RuntimeInterface::ErrorCode::SUCCESS,
+            sw.load_new_config(config_buffer.str()));
+  ASSERT_EQ(RuntimeInterface::ErrorCode::SUCCESS, sw.swap_configs());
+  check(&sw, {0, 1, 2}, 1);
+
+  uint64_t bytes, packets;
+  EXPECT_EQ(MatchErrorCode::INVALID_TABLE_NAME,
+            sw.mt_read_default_entry_counters(0, "bad", &bytes, &packets));
+  EXPECT_EQ(MatchErrorCode::INVALID_TABLE_NAME,
+            sw.mt_write_default_entry_counters(0, "bad", 1, 1));
+}
+
 // that's the best place I could find for this test...
 TEST(Switch, ExternSafeAccess) {
   fs::path config_path = fs::path(TESTDATADIR) / fs::path("one_extern.json");

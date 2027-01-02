@@ -9,7 +9,8 @@ AM_CPPFLAGS += \
 -I$(srcdir)/.. \
 -I$(srcdir)/ \
 -I$(top_srcdir)/targets/test_utils \
--DTESTDATADIR=\"$(srcdir)/testdata\"
+-DTESTDATADIR=\"$(srcdir)/testdata\" \
+-DBMSIM_TESTDATADIR=\"$(top_srcdir)/tests/testdata\"
 
 LDADD = $(builddir)/../libpnanic.la \
 $(top_builddir)/third_party/gtest/libgtest.la \
@@ -18,7 +19,7 @@ $(top_builddir)/src/bm_apps/libbmapps.la
 
 # Define unit tests
 common_source = main.cpp
-TESTS = test_parse_pna test_meter_counter_bounds test_hash
+TESTS = test_parse_pna test_meter_counter_bounds test_hash test_direct_counter
 
 check_PROGRAMS = $(TESTS) test_all
 
@@ -26,11 +27,13 @@ check_PROGRAMS = $(TESTS) test_all
 test_parse_pna_SOURCES = $(common_source) test_parse_pna.cpp
 test_meter_counter_bounds_SOURCES = $(common_source) test_meter_counter_bounds.cpp
 test_hash_SOURCES = $(common_source) test_hash.cpp
+test_direct_counter_SOURCES = $(common_source) test_direct_counter.cpp
 
 test_all_SOURCES = $(common_source) \
 test_parse_pna.cpp \
 test_meter_counter_bounds.cpp \
-test_hash.cpp
+test_hash.cpp \
+test_direct_counter.cpp
 
 EXTRA_DIST = \
 testdata/pna-demo-L2-one-table.json
